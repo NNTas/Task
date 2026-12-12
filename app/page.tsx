@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -88,6 +88,10 @@ export default function Home() {
 
   // サボり監視モード関連
   const [isSabotageMode, setIsSabotageMode] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState("");
+  const wasMonitoring = useRef(false);
   const [sabotagePassword, setSabotagePassword] = useState<string>("");
   const [showPasswordPrompt, setShowPasswordPrompt] = useState(false); // 設定ダイアログ
   const [showStopPrompt, setShowStopPrompt] = useState(false); // 解除ダイアログ
@@ -113,6 +117,35 @@ export default function Home() {
     return daily.length > 0 && daily.every(t => t.completed);
   };
 
+  const hasPendingDaily = todos.some(t => t.isDaily && !t.completed);
+  const monitoringRequired = storageReady && isSabotageMode && hasPendingDaily;
+  const allDailyCompleted = isAllDailyCompleted();
+
+  // 全画面化はユーザーのクリック内で直接実行する（ブラウザの仕様）
+  const enterFullscreen = () => {
+    if (document.fullscreenElement) {
+      setIsFullscreen(true);
+      setFullscreenError("");
+      return;
+    }
+    if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) {
+      setFullscreenError("この環境では全画面表示が利用できません。監視モードは継続しています。");
+      return;
+    }
+    setFullscreenError("");
+    void document.documentElement.requestFullscreen().catch(() => {
+      setFullscreenError("全画面化できませんでした。下のボタンから再試行してください。");
+    });
+  };
+
+  const enableSabotageMode = () => {
+    // 明示操作時だけ保存する。初回読み込み時の false で上書きしない。
+    localStorage.setItem("sabotageMode", "true");
+    setIsSabotageMode(true);
+    setSidebarOpen(false);
+    if (hasPendingDaily) enterFullscreen();
+  };
+
   // localStorageからモード状態とパスワードを読み込み
   useEffect(() => {
     const savedMode = localStorage.getItem("sabotageMode");
@@ -126,19 +159,15 @@ export default function Home() {
     }
   }, []);
 
-  // モード状態が変わったら保存
-  useEffect(() => {
-    localStorage.setItem("sabotageMode", isSabotageMode.toString());
-  }, [isSabotageMode]);
-
   // モード開始
   const startSabotageMode = () => {
+    if (!storageReady) return;
     if (!sabotagePassword) {
       setShowPasswordPrompt(true);
       setPasswordError("");
       setPasswordInput("");
     } else {
-      setIsSabotageMode(true);
+      enableSabotageMode();
     }
   };
 
@@ -150,7 +179,7 @@ export default function Home() {
     }
     setSabotagePassword(passwordInput);
     localStorage.setItem("sabotagePassword", passwordInput);
-    setIsSabotageMode(true);
+    enableSabotageMode();
     setShowPasswordPrompt(false);
     setPasswordInput("");
     setPasswordError("");
@@ -165,12 +194,13 @@ export default function Home() {
 
   const stopSabotageMode = () => {
     if (passwordInput === sabotagePassword) {
+      localStorage.setItem("sabotageMode", "false");
       setIsSabotageMode(false);
       setShowStopPrompt(false);
       setPasswordInput("");
       setPasswordError("");
       if (document.fullscreenElement) {
-        document.exitFullscreen();
+        void document.exitFullscreen().catch(() => {});
       }
     } else {
       setPasswordError("パスワードが違います");
@@ -259,46 +289,42 @@ export default function Home() {
     }
   };
 
-  // フルスクリーン強制 (修正: 条件を追加し、ESC対策でイベントリスナーを追加)
+  // 全画面の実際の状態を監視する。タスク更新では全画面を解除しない。
   useEffect(() => {
-    if (!isSabotageMode || isAllDailyCompleted()) return; // 修正: 全完了時は間隔チェックを止める
-
-    const enterFullScreen = () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(err => console.log("フルスクリーン失敗:", err));
-      }
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      if (document.fullscreenElement) setFullscreenError("");
     };
+    syncFullscreen();
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
 
-    enterFullScreen();
-
-    const interval = setInterval(enterFullScreen, 500); // 修正: 間隔を500msに調整（ブラウザ負担軽減）
-
-    const handleFSChange = () => {
-      if (!document.fullscreenElement) {
-        enterFullScreen(); // 修正: ESC解除検知で即フルスクリーンに戻す
-      }
-    };
-
-    document.addEventListener("fullscreenchange", handleFSChange);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("fullscreenchange", handleFSChange);
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-    };
-  }, [isSabotageMode, todos]); // 修正: todosを依存に追加（完了状態変更で再評価）
-
-  // 全完了で自動解除 + フルスクリーン解除 (修正: モードは維持し、フルスクリーンのみ解除)
+  // 監視中の通常のページ離脱ではブラウザ標準の確認を表示する。
+  // 強制終了・OS操作・確認画面からの離脱は妨げない。
   useEffect(() => {
-    if (isSabotageMode && isAllDailyCompleted()) {
+    if (!monitoringRequired) return;
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", confirmLeave);
+    return () => window.removeEventListener("beforeunload", confirmLeave);
+  }, [monitoringRequired]);
+
+  // 全完了への遷移時だけ全画面を解除・通知する。監視設定は翌日も保持。
+  useEffect(() => {
+    if (wasMonitoring.current && !monitoringRequired) {
       if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
+        void document.exitFullscreen().catch(() => {});
       }
-      alert("デイリータスク全て完了！フルスクリーンを一時解除しました。明日また頑張れ！"); // 修正: モード維持の文言に変更（自動モードオフ廃止）
+      setFullscreenError("");
+      if (isSabotageMode && allDailyCompleted) {
+        alert("デイリータスク全て完了！フルスクリーンを一時解除しました。明日また頑張れ！");
+      }
     }
-  }, [todos, isSabotageMode]);
+    wasMonitoring.current = monitoringRequired;
+  }, [monitoringRequired, isSabotageMode, allDailyCompleted]);
 
   // タブタイトル
   useEffect(() => {
@@ -326,15 +352,17 @@ export default function Home() {
     if (savedClockOpacity) setClockOpacity(Number(savedClockOpacity));
     const savedNormalSort = localStorage.getItem("normalSort");
     if (savedNormalSort) setNormalSort(savedNormalSort as SortType);
+    setStorageReady(true);
   }, []);
 
   useEffect(() => {
+    if (!storageReady) return;
     localStorage.setItem("todos", JSON.stringify(todos));
     localStorage.setItem("clockSize", clockSize);
     localStorage.setItem("clockOpacity", clockOpacity.toString());
     localStorage.setItem("normalSort", normalSort);
     checkOverdue(todos);
-  }, [todos, clockSize, clockOpacity, normalSort]);
+  }, [todos, clockSize, clockOpacity, normalSort, storageReady]);
 
   const checkOverdue = (todosList: Todo[]) => {
     const now = new Date();
@@ -353,6 +381,7 @@ export default function Home() {
 
   // デイリーリセット
   useEffect(() => {
+    if (!storageReady) return;
     const checkAndResetDaily = () => {
       const now = new Date();
       const currentDateStr = now.toISOString().split('T')[0];
@@ -372,7 +401,7 @@ export default function Home() {
     checkAndResetDaily();
     const interval = setInterval(checkAndResetDaily, 60 * 1000);
     return () => clearInterval(interval);
-  }, [todos]);
+  }, [todos, storageReady]);
 
   const addTodo = () => {
     if (!input.trim()) return;
@@ -614,10 +643,22 @@ export default function Home() {
   return (
     <>
       {/* サボり監視モードの常駐バー */}
-      {isSabotageMode && !isAllDailyCompleted() && (
-        <div className="fixed top-0 left-0 right-0 bg-red-600 text-white text-center py-4 z-[9999] shadow-lg">
-          <p className="text-xl font-bold">サボり監視中！デイリータスクを全て完了するまで消せません！！</p>
-          <p>残りタスク: {todos.filter(t => t.isDaily && !t.completed).length}個</p>
+      {monitoringRequired && (
+        <div className="fixed bottom-0 left-0 right-0 bg-red-700 text-white text-center px-3 py-3 z-[60] shadow-lg">
+          <p className="text-lg font-bold">サボり監視中！ 残りタスク: {todos.filter(t => t.isDaily && !t.completed).length}個</p>
+          <p className="text-sm" role="status">
+            {isFullscreen ? "全画面表示中" : fullscreenError || "全画面表示が解除されています。監視モードは継続中です。"}
+          </p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {!isFullscreen && (
+              <Button onClick={enterFullscreen} className="bg-white text-red-700 hover:bg-gray-100">
+                全画面表示に戻る
+              </Button>
+            )}
+            <Button onClick={requestStopSabotageMode} className="bg-gray-700 text-white hover:bg-gray-800">
+              モード解除
+            </Button>
+          </div>
         </div>
       )}
 
@@ -900,7 +941,7 @@ export default function Home() {
         </div>
       </div>
 
-  <div className="transition-all duration-500">
+  <div className={`transition-all duration-500 ${monitoringRequired ? "pb-40" : ""}`}>
         {activeTab === "calendar" && (
           <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-20 px-8">
             <div className="max-w-5xl mx-auto">
@@ -1066,7 +1107,13 @@ export default function Home() {
                       isActive={activeTodoId === todo.id}
                       onStart={startTodoTimer}
                       onToggle={(checked) => {
-                        setTodos(todos.map(t => t.id === todo.id ? { ...t, completed: checked as boolean } : t));
+                        // 監視中はタイマー未完了のタスクを手動で完了できない。
+                        if (monitoringRequired && checked && !todo.completed && todo.timerMinutes !== undefined) return;
+                        setTodos(prev => prev.map(t => t.id === todo.id ? {
+                          ...t,
+                          completed: checked,
+                          completedCount: checked && !t.completed ? (t.completedCount || 0) + 1 : t.completedCount,
+                        } : t));
                         if (activeTodoId === todo.id) resetTaskTimer();
                       }}
                       onDelete={requestDelete}
@@ -1271,7 +1318,14 @@ function TaskCard({
       >
         <div className="flex items-center gap-6 flex-wrap">
           {isUrgent && <span className="text-6xl text-red-600 font-bold animate-pulse">！</span>}
-          {todo.isDaily && <Checkbox checked={todo.completed} onCheckedChange={onToggle} className="h-8 w-8" />}
+          {todo.isDaily && (
+            <Checkbox
+              checked={todo.completed}
+              onCheckedChange={(checked) => onToggle(checked === true)}
+              disabled={isSabotageMode && !todo.completed && todo.timerMinutes !== undefined}
+              className="h-8 w-8"
+            />
+          )}
           <div className="flex-1">
             <span className={`text-2xl ${todo.completed ? "line-through text-gray-500" : "text-gray-800 dark:text-white"}`}>
               {todo.text}
