@@ -1,5 +1,4 @@
 {
- 
   "productName": "俺の究極Todoアプリ",
   "version": "0.1.0",
   "identifier": "com.kecchan.mytodoapp",
@@ -7,7 +6,7 @@
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:3001",
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../.next/static" 
+    "frontendDist": "../out"
   },
   "app": {
     "windows": [
@@ -15,10 +14,11 @@
         "title": "俺の究極Todoアプリ",
         "width": 1200,
         "height": 800,
-        "decorations": false,
-        "transparent": true
+        "decorations": true,
+        "transparent": false
       }
-    ]
+    ],
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
