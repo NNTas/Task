@@ -6,10 +6,13 @@ export type TimerSnapshot = {
   running: boolean;
   pomodoro: boolean;
   scheduled?: {label:string;phase:string};
+  idleGuard?: {enabled:boolean;minutes:number;warning:boolean};
 };
 export type TimerAction =
   | { kind: "minutes" | "seconds"; value: string }
-  | { kind: "start" | "toggle" | "reset" | "mode" };
+  | { kind: "start" | "toggle" | "reset" | "mode" }
+  | { kind: "idle-enabled"; value: boolean }
+  | { kind: "idle-minutes"; value: number };
 
 export const TIMER_EVENTS = {
   ready: "daystack-timer-ready",
@@ -38,6 +41,8 @@ export function isTimerAction(value: unknown): value is TimerAction {
   const action = value as { kind?: unknown; value?: unknown };
   if (action.kind === "minutes" || action.kind === "seconds")
     return typeof action.value === "string" && action.value.length <= 20;
+  if(action.kind==="idle-enabled")return typeof action.value==="boolean";
+  if(action.kind==="idle-minutes")return typeof action.value==="number"&&Number.isInteger(action.value)&&action.value>=1&&action.value<=60;
   return action.kind === "start" || action.kind === "toggle" || action.kind === "reset" || action.kind === "mode";
 }
 

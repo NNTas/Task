@@ -6,7 +6,7 @@ import { getTimerBridge } from "@/lib/timer-window";
 const LEDGER="daystack.automationLedger.v1";
 const RUNNING="daystack.scheduledTimer.v1";
 type Warning = { key:string; title:string; deadline:number; end:number; grace:number; visible:boolean };
-type Options={store:ScheduleStore;ready:boolean;access:AccessContext;manualRunning:boolean;beep:()=>void};
+type Options={store:ScheduleStore;ready:boolean;access:AccessContext;manualRunning:boolean;cheatActive:boolean;cheatReady:boolean;beep:()=>void};
 
 export function useScheduleAutomation(options:Options){
   const [timer,setTimer]=useState<ScheduledTimer|null>(null);
@@ -52,13 +52,14 @@ export function useScheduleAutomation(options:Options){
     const tick=()=>{
       const o=latest.current,now=Date.now(),gap=previousTick.current?now-previousTick.current:0;
       previousTick.current=now;
-      const enabled=o.ready&&o.store.automationEnabled!==false;
+      const enabled=o.ready&&o.cheatReady&&o.store.automationEnabled!==false;
       if(enabled&&!o.store.manualId&&o.access.now===0&&o.store.schedules.some(s=>s.access))return;
-      const schedule=enabled?resolveSchedule(o.store,new Date(now).getDay(),{...o.access,now}):null;
-      const occurrence=currentOccurrence(schedule,now);
+      const schedule=(enabled||o.cheatActive)&&o.ready?resolveSchedule(o.store,new Date(now).getDay(),{...o.access,now}):null;
+      const candidate=currentOccurrence(schedule,now);
+      const occurrence=o.cheatActive&&candidate?.action.kind!=="sleep"?null:candidate;
       const currentKey=occurrence?.key;
       if(lastAlarm.current&&lastAlarm.current.key!==currentKey){
-        if(enabled&&now>=lastAlarm.current.end&&now-lastAlarm.current.end<15000){notify();setStatus(lastAlarm.current.title+"：終了時刻です。");}
+        if(enabled&&!o.cheatActive&&now>=lastAlarm.current.end&&now-lastAlarm.current.end<15000){notify();setStatus(lastAlarm.current.title+"：終了時刻です。");}
         lastAlarm.current=null;
       }
       if(pending.current){
@@ -79,8 +80,8 @@ export function useScheduleAutomation(options:Options){
       }
       if(active.current){
         const a=active.current;
-        if(!enabled||currentKey!==a.key||JSON.stringify(occurrence?.action)!==JSON.stringify(a.action)||now>=a.end){
-          if(enabled&&now>=a.end&&now-a.end<15000){notify();setStatus("スケジュールタイマーが終了しました。");}
+        if(!enabled||o.cheatActive||currentKey!==a.key||JSON.stringify(occurrence?.action)!==JSON.stringify(a.action)||now>=a.end){
+          if(enabled&&!o.cheatActive&&now>=a.end&&now-a.end<15000){notify();setStatus("スケジュールタイマーが終了しました。");}
           clearTimer();
         }else{
           const value=timerAt(a,now);
@@ -90,14 +91,22 @@ export function useScheduleAutomation(options:Options){
           }else clearTimer();
         }
       }
-      if(!occurrence||!enabled)return;
+      if(!occurrence||(!enabled&&!(o.cheatActive&&occurrence.action.kind==="sleep")))return;
       if(handled.current[occurrence.key]){
         if(occurrence.action.kind==="alarm"&&!lastAlarm.current)lastAlarm.current=occurrence;
         return;
       }
       const action=occurrence.action;
       if(action.kind==="sleep"){
-        if(!o.store.sleepEnabled||!getTimerBridge()||now-occurrence.start>=60000)return;
+        if(!getTimerBridge()||now-occurrence.start>=60000)return;
+        if(!enabled||!o.store.sleepEnabled){
+          if(o.cheatActive){
+            remember(occurrence.key,now);notify();
+            setStatus("睡眠時間になりました。おやすみなさい。（強制睡眠はOFF）");
+            void getTimerBridge()?.core.invoke("show_sleep_warning").catch(()=>{});
+          }
+          return;
+        }
         // A full visible grace period is always provided. Don't replay a missed bedtime.
         remember(occurrence.key,now);
         const p:Warning={key:occurrence.key,title:occurrence.title,deadline:now+action.grace*60000,end:occurrence.end,grace:action.grace,visible:false};
@@ -126,7 +135,9 @@ export function useScheduleAutomation(options:Options){
     };
     tick();
     const id=window.setInterval(tick,1000);
-    return()=>window.clearInterval(id);
+    window.addEventListener("focus",tick);
+    document.addEventListener("visibilitychange",tick);
+    return()=>{window.clearInterval(id);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);};
   },[options.ready]);
   return {timer,warning,seconds,status,stopTimer,cancelSleep};
 }

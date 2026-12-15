@@ -12,6 +12,8 @@ import { useDaySchedules } from "@/hooks/use-day-schedules";
 import { useWindowsAccess } from "@/hooks/use-windows-access";
 import { useScheduleAutomation } from "@/hooks/use-schedule-automation";
 import { useStartup } from "@/hooks/use-startup";
+import { useCheatDay } from "@/hooks/use-cheat-day";
+import { useIdleGuard } from "@/hooks/use-idle-guard";
 import TaskCard from "@/components/task-card";
 import FreeTimerPanel from "@/components/free-timer-panel";
 import { useTimerWindow } from "@/hooks/use-timer-window";
@@ -94,8 +96,9 @@ export default function Home() {
     return daily.length > 0 && daily.every(t => t.completed);
   };
 
+  const cheat = useCheatDay();
   const hasPendingDaily = todos.some(t => t.isDaily && !t.completed);
-  const monitoringRequired = storageReady && isSabotageMode && hasPendingDaily;
+  const monitoringRequired = storageReady && cheat.ready && !cheat.active && isSabotageMode && hasPendingDaily;
   const allDailyCompleted = isAllDailyCompleted();
 
   // TauriではOSのウィンドウAPI、ブラウザではFullscreen APIを使用。
@@ -522,7 +525,7 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (!taskIsRunning || taskRemaining <= 0) return;
+    if (cheat.active || !taskIsRunning || taskRemaining <= 0) return;
     const interval = setInterval(() => {
       setTaskRemaining(prev => {
         if (prev <= 1) {
@@ -538,10 +541,10 @@ export default function Home() {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [taskIsRunning, taskRemaining, activeTodoId]);
+  }, [taskIsRunning, taskRemaining, activeTodoId, cheat.active]);
 
   useEffect(() => {
-    if (!freeIsRunning || freeRemaining <= 0) return;
+    if (cheat.active || !freeIsRunning || freeRemaining <= 0) return;
     const interval = setInterval(() => {
       setFreeRemaining(prev => {
         if (prev <= 1) {
@@ -553,9 +556,10 @@ export default function Home() {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [freeIsRunning, freeRemaining, freeIsPomodoro]);
+  }, [freeIsRunning, freeRemaining, freeIsPomodoro, cheat.active]);
 
   const startFreeTimer = () => {
+    if(cheat.active)return;
     const mins = freeIsPomodoro ? 25 : (parseInt(freeMinutesInput) || 0);
     const secs = freeIsPomodoro ? 0 : (parseInt(freeSecondsInput) || 0);
     const total = mins * 60 + secs;
@@ -607,6 +611,7 @@ export default function Home() {
   const dailyTodos = todos.filter(t => t.isDaily).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   const startTodoTimer = (todo: Todo) => {
+    if(cheat.active)return;
     const total = (todo.timerMinutes || 0) * 60 + (todo.timerSeconds || 0);
     if (total === 0) return;
     setActiveTodoId(todo.id);
@@ -621,8 +626,9 @@ export default function Home() {
   const windowsAccess=useWindowsAccess();
   const daySchedules=useDaySchedules(windowsAccess.context);
   const startup=useStartup();
-  const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,beep:playBeep});
+  const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,cheatActive:cheat.active,cheatReady:cheat.ready,beep:playBeep});
   const scheduled=automation.timer;
+  const idle=useIdleGuard(taskIsRunning||freeIsRunning||Boolean(scheduled&&!scheduled.phase.startsWith("休憩")),cheat.active,playBeep);
 
   const timerSnapshot: TimerSnapshot = {
     minutes: freeMinutesInput,
@@ -631,9 +637,13 @@ export default function Home() {
     running: scheduled ? true : freeIsRunning,
     pomodoro: scheduled ? scheduled.occurrence.action.kind==="pomodoro" : freeIsPomodoro,
     scheduled: scheduled ? {label:scheduled.label,phase:scheduled.phase} : undefined,
+    idleGuard: {enabled:idle.enabled,minutes:idle.minutes,warning:idle.warning},
   };
 
   const handleTimerAction = (action: TimerAction) => {
+    if(action.kind==="idle-enabled"){idle.setEnabled(action.value);return;}
+    if(action.kind==="idle-minutes"){idle.setMinutes(action.value);return;}
+    if(cheat.active)return;
     if(scheduled){if(action.kind==="reset")automation.stopTimer();return;}
     switch (action.kind) {
       case "minutes":
@@ -665,6 +675,14 @@ export default function Home() {
 
   return (
     <div className="ds-shell">
+      {idle.warning&&!cheat.active&&!automation.warning&&<div className="ds-modal fixed inset-0 flex items-center justify-center z-[10500] p-4">
+        <div className="ds-dialog p-6 max-w-md w-full text-center" role="alertdialog" aria-label="起きろゴラァ！">
+          <h2 className="text-3xl font-bold text-red-600">起きろゴラァ！</h2>
+          <p className="mt-3">タイマー作動中に {Math.floor(idle.idleSeconds/60)} 分以上PCの操作がありません。</p>
+          <p className="mt-2 text-sm">マウスまたはキーボードを操作すると警告が解除されます。</p>
+          <Button className="mt-5" onClick={idle.dismiss}>起きてる！</Button>
+        </div>
+      </div>}
       {automation.warning&&<div className="ds-modal fixed inset-0 flex items-center justify-center z-[11000] p-4">
         <div className="ds-dialog p-6 max-w-md w-full text-center" role="alertdialog" aria-label="睡眠時間の警告">
           <h2 className="text-2xl font-bold">睡眠時間になりました</h2>
@@ -892,6 +910,7 @@ export default function Home() {
               <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
               <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
               <button type="button" aria-pressed={startup.enabled===true} disabled={startup.busy||startup.enabled===null} onClick={()=>void startup.toggle()} title="Windowsログイン時にDayStackを起動"><span>自動起動 {startup.enabled===null?"—":startup.enabled?"ON":"OFF"}</span></button>
+              <button type="button" className={cheat.active?"ds-cheat-active":""} disabled={!cheat.ready||cheat.busy||!daySchedules.ready||Boolean(automation.warning)||(!cheat.active&&cheat.remaining===0)} onClick={()=>void cheat.hide(daySchedules.store,windowsAccess.context,()=>{resetTaskTimer();setFreeIsRunning(false);automation.stopTimer();leaveFullscreen();closeAllPanels();})} title="月2回まで、今日の予定を休止"><span>{cheat.active?"チートデイ · 再収納":"チートデイ "+cheat.remaining+"/2"}</span></button>
               <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
             </nav>
             <div className="ds-header-actions">
@@ -925,6 +944,9 @@ export default function Home() {
           </div>
         )}
       </div>
+      {cheat.active&&<div className="ds-automation-status ds-cheat-banner" role="status">チートデイ中 · 本日の予定・監視は休止中（睡眠を除く） · 今月残り {cheat.remaining} 回</div>}
+      {cheat.error&&<div className="ds-timer-error" role="alert">{cheat.error}</div>}
+      {idle.error&&<div className="ds-timer-error" role="alert">{idle.error}</div>}
       {startup.error&&<div className="ds-timer-error" role="alert">{startup.error}</div>}
       {scheduled&&<div className="ds-automation-status ds-scheduled-banner" role="status">
         <span>自動タイマー · {scheduled.label} · {scheduled.phase} · {formatTime(scheduled.remaining)}</span>
@@ -1138,7 +1160,7 @@ export default function Home() {
                 </div>
               </Card>
             ) : (
-              <FreeTimerPanel state={timerSnapshot} onAction={handleTimerAction} onMove={() => void timerWindow.open()} busy={timerWindow.busy} />
+              <FreeTimerPanel state={timerSnapshot} onAction={handleTimerAction} onMove={() => void timerWindow.open()} busy={timerWindow.busy} disabled={cheat.active} />
             )}
           </main>
         )}

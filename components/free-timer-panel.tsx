@@ -39,6 +39,11 @@ export default function FreeTimerPanel({ state, onAction, onMove, detached = fal
         {!state.running && <Button onClick={() => onAction({ kind: "mode" })} size="lg" variant="outline" className="ds-window-button" disabled={disabled}>{state.pomodoro ? "通常モード" : "ポモドーロ"}</Button>}
       </div>
       </>}
+      {state.idleGuard&&<div className="ds-idle-settings">
+        <label><input type="checkbox" checked={state.idleGuard.enabled} disabled={disabled} onChange={e=>onAction({kind:"idle-enabled",value:e.target.checked})}/> 起きろゴラァ！</label>
+        <label>無操作 <select value={state.idleGuard.minutes} disabled={disabled||!state.idleGuard.enabled} onChange={e=>onAction({kind:"idle-minutes",value:Number(e.target.value)})}>{Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}分</option>)}</select></label>
+        {state.idleGuard.warning&&<strong role="alert">起きろゴラァ！</strong>}
+      </div>}
     </Card>
   );
 }
