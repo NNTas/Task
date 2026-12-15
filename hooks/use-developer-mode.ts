@@ -20,7 +20,11 @@ export function useDeveloperMode(){
   useEffect(()=>{
     let disposed=false;
     const api=getTimerBridge();
-    if(api)void api.core.invoke<boolean>("daystack_developer_available").then(v=>{if(!disposed)setAvailable(v===true);}).catch(()=>{});
+    if(api)void api.core.invoke<boolean>("daystack_developer_available").then(async v=>{
+      // A WebView reload must not leave native sleep suppression enabled invisibly.
+      if(v===true)await api.core.invoke("set_daystack_developer_mode",{enabled:false});
+      if(!disposed)setAvailable(v===true);
+    }).catch(e=>{if(!disposed)setError("開発者モード初期化に失敗: "+String(e));});
     const tick=()=>setRealNow(Date.now());
     tick();const id=window.setInterval(tick,1000);
     return()=>{disposed=true;window.clearInterval(id);};
