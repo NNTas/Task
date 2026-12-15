@@ -5,7 +5,7 @@ import { getTimerBridge } from "@/lib/timer-window";
 
 const LEDGER="daystack.automationLedger.v1";
 const RUNNING="daystack.scheduledTimer.v1";
-type Warning = { key:string; title:string; deadline:number; end:number };
+type Warning = { key:string; title:string; deadline:number; end:number; grace:number; visible:boolean };
 type Options={store:ScheduleStore;ready:boolean;access:AccessContext;manualRunning:boolean;beep:()=>void};
 
 export function useScheduleAutomation(options:Options){
@@ -53,18 +53,22 @@ export function useScheduleAutomation(options:Options){
       const o=latest.current,now=Date.now(),gap=previousTick.current?now-previousTick.current:0;
       previousTick.current=now;
       const enabled=o.ready&&o.store.automationEnabled!==false;
+      if(enabled&&!o.store.manualId&&o.access.now===0&&o.store.schedules.some(s=>s.access))return;
       const schedule=enabled?resolveSchedule(o.store,new Date(now).getDay(),{...o.access,now}):null;
       const occurrence=currentOccurrence(schedule,now);
       const currentKey=occurrence?.key;
       if(lastAlarm.current&&lastAlarm.current.key!==currentKey){
-        if(enabled&&now>=lastAlarm.current.end&&now-lastAlarm.current.end<15000)notify();
+        if(enabled&&now>=lastAlarm.current.end&&now-lastAlarm.current.end<15000){notify();setStatus(lastAlarm.current.title+"：終了時刻です。");}
         lastAlarm.current=null;
       }
       if(pending.current){
         const p=pending.current;
         // Never execute a missed countdown after suspension, a clock jump, or a schedule change.
-        if(!enabled||!o.store.sleepEnabled||currentKey!==p.key||occurrence?.action.kind!=="sleep"||now>=p.end||gap>15000||gap<0){
+        if(!enabled||!o.store.sleepEnabled||currentKey!==p.key||occurrence?.action.kind!=="sleep"||occurrence.action.grace!==p.grace||now>=p.end||gap>15000||gap<0){
           cancelSleep();
+        }else if(!p.visible){
+          // The native warning window has not been shown yet: never sleep.
+          if(now>=p.deadline)cancelSleep();
         }else if(now>=p.deadline){
           pending.current=null;setWarning(null);setSeconds(0);
           remember(p.key,now);
@@ -75,7 +79,7 @@ export function useScheduleAutomation(options:Options){
       }
       if(active.current){
         const a=active.current;
-        if(!enabled||currentKey!==a.key||occurrence?.action.kind!==a.action.kind||now>=a.end){
+        if(!enabled||currentKey!==a.key||JSON.stringify(occurrence?.action)!==JSON.stringify(a.action)||now>=a.end){
           if(enabled&&now>=a.end&&now-a.end<15000){notify();setStatus("スケジュールタイマーが終了しました。");}
           clearTimer();
         }else{
@@ -86,20 +90,31 @@ export function useScheduleAutomation(options:Options){
           }else clearTimer();
         }
       }
-      if(!occurrence||!enabled||handled.current[occurrence.key])return;
+      if(!occurrence||!enabled)return;
+      if(handled.current[occurrence.key]){
+        if(occurrence.action.kind==="alarm"&&!lastAlarm.current)lastAlarm.current=occurrence;
+        return;
+      }
       const action=occurrence.action;
       if(action.kind==="sleep"){
         if(!o.store.sleepEnabled||!getTimerBridge()||now-occurrence.start>=60000)return;
         // A full visible grace period is always provided. Don't replay a missed bedtime.
         remember(occurrence.key,now);
-        const p={key:occurrence.key,title:occurrence.title,deadline:now+action.grace*60000,end:occurrence.end};
+        const p:Warning={key:occurrence.key,title:occurrence.title,deadline:now+action.grace*60000,end:occurrence.end,grace:action.grace,visible:false};
         if(p.deadline>=p.end){setStatus("睡眠時間が猶予時間より短いためスリープを見送りました。");return;}
         pending.current=p;setWarning(p);setSeconds(action.grace*60);notify();
-        void getTimerBridge()?.core.invoke("show_sleep_warning").catch(()=>{});
+        void getTimerBridge()?.core.invoke("show_sleep_warning").then(()=>{
+          if(pending.current?.key!==p.key)return;
+          const deadline=Date.now()+p.grace*60000;
+          if(deadline>=p.end){cancelSleep();return;}
+          pending.current={...p,deadline,visible:true};setWarning(pending.current);
+        }).catch(()=>{
+          if(pending.current?.key===p.key){cancelSleep();setStatus("睡眠警告を表示できなかったため、スリープを中止しました。");}
+        });
       }else if(action.kind==="alarm"){
         remember(occurrence.key,now);
         lastAlarm.current=occurrence;
-        if(now-occurrence.start<60000)notify();
+        if(now-occurrence.start<60000){notify();setStatus(occurrence.title+"：開始時刻です。");}
       }else if(action.kind==="timer"||action.kind==="pomodoro"){
         remember(occurrence.key,now);
         if(o.manualRunning){setStatus("手動タイマーが作動中のため「"+occurrence.title+"」の自動タイマーを見送りました。");return;}

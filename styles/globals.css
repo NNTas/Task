@@ -273,3 +273,5 @@
 .ds-block-action{flex:1 1 100%;border-top:1px solid var(--ds-border);padding-top:8px}
 .ds-block-action input[type=number]{width:70px}
 .ds-automation-status{font-size:12px;color:var(--ds-muted);padding:5px 20px}
+
+.ds-scheduled-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ds-tint);padding:8px 20px}.ds-scheduled-banner>span{flex:1;min-width:150px;font-weight:600}

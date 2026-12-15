@@ -926,6 +926,11 @@ export default function Home() {
         )}
       </div>
       {startup.error&&<div className="ds-timer-error" role="alert">{startup.error}</div>}
+      {scheduled&&<div className="ds-automation-status ds-scheduled-banner" role="status">
+        <span>自動タイマー · {scheduled.label} · {scheduled.phase} · {formatTime(scheduled.remaining)}</span>
+        <Button size="sm" variant="outline" onClick={()=>void timerWindow.open()}>別窓で表示</Button>
+        <Button size="sm" variant="outline" onClick={automation.stopTimer}>停止</Button>
+      </div>}
       {automation.status&&<div className="ds-automation-status" role="status">{automation.status}</div>}
       {timerWindow.error && <div className="ds-timer-error" role="alert">{timerWindow.error}</div>}
 

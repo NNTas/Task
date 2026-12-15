@@ -63,7 +63,7 @@ export function validateSchedule(schedule: DaySchedule): string | null {
 }
 
 export function localDay(time: number | Date): string {
-  const d = new Date(time);
+  const d = typeof time === "number" ? new Date(time) : time;
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
 }
 
