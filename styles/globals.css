@@ -277,3 +277,24 @@
 .ds-scheduled-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ds-tint);padding:8px 20px}.ds-scheduled-banner>span{flex:1;min-width:150px;font-weight:600}
 
 .ds-cheat-banner,.ds-toolbar-nav .ds-cheat-active{background:#f7e9d5;color:#854d16}.ds-idle-settings{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #ffffff35;padding-top:10px;font-size:12px}.ds-idle-settings label{display:flex;align-items:center;gap:6px}.ds-idle-settings select{background:#fff;color:#183c48;border-radius:6px;padding:5px}.ds-idle-settings strong{color:#ffd1c8}
+
+/* Schedule editor: one persistent preview on the left; narrow windows put it last. */
+.ds-schedule-editor-preview{grid-template-columns:minmax(270px,.82fr) minmax(0,1.85fr);gap:18px;align-items:start}
+.ds-schedule-edit-fields{display:grid;gap:16px;min-width:0}
+.ds-schedule-preview{position:sticky;top:var(--ds-preview-top,124px);min-width:0;padding:16px;gap:10px;max-height:calc(100dvh - var(--ds-preview-top,124px) - 16px);overflow:auto;overscroll-behavior:contain}
+.ds-schedule-preview .ds-schedule-compact{gap:8px}
+.ds-schedule-preview .ds-schedule-dial{max-width:min(100%,310px)}
+.ds-schedule-preview .ds-schedule-legend{max-height:none}
+.ds-preview-note{font-size:12px;color:var(--ds-muted);border:1px solid var(--ds-border);border-radius:7px;padding:7px;overflow-wrap:anywhere}
+.ds-schedule-edit-fields .ds-schedule-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ds-schedule-edit-fields .ds-schedule-library>.ds-section-heading,.ds-schedule-edit-fields .ds-schedule-library>.ds-schedule-sub{grid-column:1/-1}
+.ds-schedule-edit-fields .ds-schedule-library>button{grid-column:1/-1;justify-self:start}
+@media(max-width:950px),(max-height:480px){
+  .ds-schedule-editor-preview{grid-template-columns:minmax(0,1fr)}
+  .ds-schedule-edit-fields{grid-row:1}
+  .ds-schedule-preview{position:static;max-height:none;overflow:visible;grid-row:2}
+  .ds-schedule-preview .ds-schedule-compact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+}
+@media(max-width:570px){
+  .ds-schedule-preview .ds-schedule-compact,.ds-schedule-edit-fields .ds-schedule-library{grid-template-columns:minmax(0,1fr)}
+}

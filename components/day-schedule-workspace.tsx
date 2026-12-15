@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Plus, Save, Copy, Trash2, ChevronUp, ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,20 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
   const [message,setMessage]=useState("");
   const [weekday,setWeekday]=useState(new Date().getDay());
   const [dirty,setDirty]=useState(false);
+  const [toolbarHeight,setToolbarHeight]=useState(112);
+  useEffect(()=>{
+    if(mode!=="settings")return;
+    const toolbar=document.querySelector<HTMLElement>(".ds-toolbar-frame");
+    if(!toolbar)return;
+    const measure=()=>setToolbarHeight(Math.ceil(toolbar.getBoundingClientRect().height));
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(toolbar);
+    return()=>observer.disconnect();
+  },[mode]);
+  // Keep the current draft visible, even before it is complete. Saving still uses full validation.
+  const preview=draft?{...draft,name:draft.name.trim()||"名称未入力",blocks:draft.blocks.map(block=>({...block,title:block.title.trim()||"予定名未入力"}))}:null;
+  const previewIssue=draft?validateSchedule(draft):null;
   useEffect(()=>{const id=window.setInterval(()=>setWeekday(new Date().getDay()),15000);return()=>window.clearInterval(id);},[]);
   const active=resolveSchedule(store,weekday,access);
   const edit=(schedule:DaySchedule)=>{
@@ -80,7 +94,14 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
         <label className="flex items-center gap-2"><input type="checkbox" checked={store.sleepEnabled===true} disabled={!ready} onChange={e=>{if(!e.target.checked||window.confirm("睡眠の予定で、警告と猶予時間の後にPCをスリープさせます。作業を保存し、必要ならキャンセルしてください。有効にしますか？"))save({...store,sleepEnabled:e.target.checked});}}/> 強制睡眠を有効化（初期状態OFF）</label>
         <p className="ds-schedule-sub">{accessStatus}</p>
       </Card>
-      <div className="ds-schedule-editor">
+      <div className="ds-schedule-editor ds-schedule-editor-preview" style={{"--ds-preview-top":(toolbarHeight+12)+"px"} as CSSProperties}>
+        <Card className="ds-panel ds-schedule-preview">
+          <div className="ds-section-heading">プレビュー</div>
+          <p className="ds-schedule-sub">{draft?"編集中の内容をリアルタイム表示":"スケジュールを選択するとここに表示されます。"}</p>
+          {previewIssue&&<p className="ds-preview-note" role="status">{previewIssue}（プレビューは参考表示）</p>}
+          <ScheduleClock schedule={preview} compact/>
+        </Card>
+        <div className="ds-schedule-edit-fields">
         <Card className="ds-panel ds-schedule-library">
           <div className="ds-section-heading">保存済みスケジュール</div>
           <Button onClick={add} disabled={!ready}><Plus size={16}/>新規作成</Button>
@@ -125,10 +146,9 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
             </div>)}</div>
             <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>change({blocks:[...draft.blocks,{id:newId(),start:"08:00",end:"09:00",title:"",color:COLORS[draft.blocks.length%COLORS.length]}]})}><Plus size={16}/>時間帯を追加</Button><Button onClick={saveDraft} disabled={!ready}><Save size={16}/>保存</Button>{dirty&&<span className="ds-schedule-sub self-center">未保存の変更あり</span>}</div>
             {message&&<p role="status" className="ds-schedule-message">{message}</p>}
-            <div className="ds-section-heading">プレビュー</div>
-            {validateSchedule(draft)?<p className="ds-schedule-sub">有効な時間帯を設定するとプレビューが表示されます。</p>:<ScheduleClock schedule={draft}/>}
           </>}
         </Card>
+        </div>
       </div>
     </main>
   );
