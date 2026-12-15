@@ -46,7 +46,7 @@ export function useTimerWindow(state: TimerSnapshot, onAction: (action: TimerAct
   useEffect(() => {
     const api = getTimerBridge();
     if (api && detached) void api.event.emitTo(TIMER_LABEL, TIMER_EVENTS.state, state).catch(() => {});
-  }, [detached, state.minutes, state.seconds, state.remaining, state.running, state.pomodoro]);
+  }, [detached, state.minutes, state.seconds, state.remaining, state.running, state.pomodoro, state.scheduled?.label, state.scheduled?.phase]);
 
   const open = async () => {
     if (opening.current) return;

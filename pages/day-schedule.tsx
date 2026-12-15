@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import ScheduleClock from "@/components/schedule-clock";
-import { decodeStore, EMPTY_STORE, resolveSchedule, SCHEDULE_EVENTS, type ScheduleStore } from "@/lib/day-schedule";
+import { decodeStore, EMPTY_STORE, resolveSchedule, SCHEDULE_EVENTS, type ScheduleStore, type AccessContext } from "@/lib/day-schedule";
 import { getTimerBridge } from "@/lib/timer-window";
 
 const OPACITY_KEY="daystack.scheduleWindowOpacity.v1";
 export default function DayScheduleWindow(){
   const [store,setStore]=useState<ScheduleStore>(EMPTY_STORE);
   const [connected,setConnected]=useState(false);
+  const [access,setAccess]=useState<AccessContext>({events:[],known:false,now:0});
   const [weekday,setWeekday]=useState(new Date().getDay());
   const [opacity,setOpacity]=useState(100);
   const [error,setError]=useState("");
@@ -40,15 +41,17 @@ export default function DayScheduleWindow(){
     };
     void api.event.listen<unknown>(SCHEDULE_EVENTS.state,event=>{
       if(disposed)return;
-      const next=decodeStore(event.payload);
+      const payload=event.payload as {store?:unknown;access?:AccessContext};
+      const next=decodeStore(payload?.store??event.payload);
       if(!next)return;
+      if(payload?.access&&Array.isArray(payload.access.events))setAccess(payload.access);
       setStore(next);last.current=Date.now();setConnected(true);
     }).then(fn=>{if(disposed){fn();return;}cleanup=fn;hello();heartbeat=window.setInterval(hello,2000);}).catch(()=>setError("メイン画面との接続に失敗しました。"));
     return()=>{disposed=true;cleanup?.();if(heartbeat!==undefined)window.clearInterval(heartbeat);};
   },[]);
   return <div className="ds-shell ds-schedule-window"><Head><title>DayStack — デイスケジュール</title></Head>
     <div className="ds-schedule-window-head"><strong>デイスケジュール</strong><label>透明度 <input type="range" min="20" max="100" value={opacity} onChange={e=>changeOpacity(Number(e.target.value))}/>{opacity}%</label></div>
-    <ScheduleClock schedule={resolveSchedule(store,weekday)} compact/>
+    <ScheduleClock schedule={resolveSchedule(store,weekday,{...access,now:Date.now()})} compact/>
     <p role="status" className="ds-secondary-status">{error||(connected?"メイン画面と同期中":"メイン画面に接続中…")}</p>
   </div>;
 }

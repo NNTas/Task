@@ -9,6 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import DayScheduleWorkspace from "@/components/day-schedule-workspace";
 import { useDaySchedules } from "@/hooks/use-day-schedules";
+import { useWindowsAccess } from "@/hooks/use-windows-access";
+import { useScheduleAutomation } from "@/hooks/use-schedule-automation";
+import { useStartup } from "@/hooks/use-startup";
 import TaskCard from "@/components/task-card";
 import FreeTimerPanel from "@/components/free-timer-panel";
 import { useTimerWindow } from "@/hooks/use-timer-window";
@@ -615,15 +618,23 @@ export default function Home() {
     setTodos(prevTodos => prevTodos.map(t => t.id === todo.id ? { ...t, completed: true, completedCount: (t.completedCount || 0) + 1 } : t));
   };
 
+  const windowsAccess=useWindowsAccess();
+  const daySchedules=useDaySchedules(windowsAccess.context);
+  const startup=useStartup();
+  const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,beep:playBeep});
+  const scheduled=automation.timer;
+
   const timerSnapshot: TimerSnapshot = {
     minutes: freeMinutesInput,
     seconds: freeSecondsInput,
-    remaining: freeRemaining,
-    running: freeIsRunning,
-    pomodoro: freeIsPomodoro,
+    remaining: scheduled?.remaining ?? freeRemaining,
+    running: scheduled ? true : freeIsRunning,
+    pomodoro: scheduled ? scheduled.occurrence.action.kind==="pomodoro" : freeIsPomodoro,
+    scheduled: scheduled ? {label:scheduled.label,phase:scheduled.phase} : undefined,
   };
 
   const handleTimerAction = (action: TimerAction) => {
+    if(scheduled){if(action.kind==="reset")automation.stopTimer();return;}
     switch (action.kind) {
       case "minutes":
         if (!freeIsRunning && !freeIsPomodoro) setFreeMinutesInput(action.value);
@@ -647,13 +658,22 @@ export default function Home() {
     }
   };
   const timerWindow = useTimerWindow(timerSnapshot, handleTimerAction);
-  const daySchedules = useDaySchedules();
+
 
   const dailyDone = dailyTodos.filter(todo => todo.completed).length;
   const dailyPercent = dailyTodos.length ? Math.round(dailyDone / dailyTodos.length * 100) : 0;
 
   return (
     <div className="ds-shell">
+      {automation.warning&&<div className="ds-modal fixed inset-0 flex items-center justify-center z-[11000] p-4">
+        <div className="ds-dialog p-6 max-w-md w-full text-center" role="alertdialog" aria-label="睡眠時間の警告">
+          <h2 className="text-2xl font-bold">睡眠時間になりました</h2>
+          <p className="mt-2">{automation.warning.title} · 作業中のファイルを保存してください。</p>
+          <p className="text-5xl font-mono my-5">{formatTime(automation.seconds)}</p>
+          <p className="mb-4">PCがスリープするまで</p>
+          <Button variant="outline" onClick={automation.cancelSleep}>今回のみキャンセル</Button>
+        </div>
+      </div>}
       {/* パスワード設定ダイアログ（モード開始時） */}
       {showPasswordPrompt && (
         <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
@@ -871,6 +891,7 @@ export default function Home() {
               <button type="button" aria-current={activeTab === "schedule-settings" ? "page" : undefined} onClick={() => { setActiveTab("schedule-settings"); closeAllPanels(); }}><CalendarDays size={17} /> <span>スケジュール設定</span></button>
               <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
               <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
+              <button type="button" aria-pressed={startup.enabled===true} disabled={startup.busy||startup.enabled===null} onClick={()=>void startup.toggle()} title="Windowsログイン時にDayStackを起動"><span>自動起動 {startup.enabled===null?"—":startup.enabled?"ON":"OFF"}</span></button>
               <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
             </nav>
             <div className="ds-header-actions">
@@ -904,11 +925,13 @@ export default function Home() {
           </div>
         )}
       </div>
+      {startup.error&&<div className="ds-timer-error" role="alert">{startup.error}</div>}
+      {automation.status&&<div className="ds-automation-status" role="status">{automation.status}</div>}
       {timerWindow.error && <div className="ds-timer-error" role="alert">{timerWindow.error}</div>}
 
       <div>
         <div hidden={activeTab !== "schedule-display" && activeTab !== "schedule-settings"}>
-          <DayScheduleWorkspace mode={activeTab === "schedule-settings" ? "settings" : "display"} store={daySchedules.store} ready={daySchedules.ready} error={daySchedules.error} save={daySchedules.save} open={() => void daySchedules.open()} opening={daySchedules.opening} />
+          <DayScheduleWorkspace mode={activeTab === "schedule-settings" ? "settings" : "display"} store={daySchedules.store} ready={daySchedules.ready} error={daySchedules.error} save={daySchedules.save} open={() => void daySchedules.open()} opening={daySchedules.opening} access={windowsAccess.context} accessStatus={windowsAccess.status} />
         </div>
         {activeTab === "calendar" && (
           <div className="ds-content">
@@ -1103,7 +1126,7 @@ export default function Home() {
 
             {timerWindow.detached ? (
               <Card className="ds-panel ds-timer-docked">
-                <div><h2 className="ds-section-heading"><Timer size={19} /> フリータイマー</h2><p className="text-sm text-gray-500 mt-1">別ウィンドウで表示中 · {formatTime(freeRemaining)}</p></div>
+                <div><h2 className="ds-section-heading"><Timer size={19} /> フリータイマー</h2><p className="text-sm text-gray-500 mt-1">別ウィンドウで表示中 · {formatTime(timerSnapshot.remaining)}</p></div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={() => void timerWindow.open()} disabled={timerWindow.busy}>別窓を表示</Button>
                   <Button onClick={() => void timerWindow.close()} disabled={timerWindow.busy}>元の画面に戻す</Button>

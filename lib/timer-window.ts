@@ -5,6 +5,7 @@ export type TimerSnapshot = {
   remaining: number;
   running: boolean;
   pomodoro: boolean;
+  scheduled?: {label:string;phase:string};
 };
 export type TimerAction =
   | { kind: "minutes" | "seconds"; value: string }

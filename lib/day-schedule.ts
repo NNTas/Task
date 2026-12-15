@@ -1,13 +1,20 @@
-export type ScheduleBlock = { id: string; start: string; end: string; title: string; color: string };
-export type DaySchedule = { id: string; name: string; weekdays: number[]; blocks: ScheduleBlock[] };
-export type ScheduleStore = { version: 1; schedules: DaySchedule[]; manualId: string | null };
+export type ScheduleAction =
+  | { kind: "none" | "alarm" | "timer" }
+  | { kind: "pomodoro"; work: number; rest: number }
+  | { kind: "sleep"; grace: number };
+export type AccessCondition = { kind: "login" | "no-login"; start: string; end: string; includeUnlock: boolean };
+export type AccessEvent = { at: number; kind: "login" | "unlock" };
+export type AccessContext = { events: AccessEvent[]; known: boolean; now: number };
+export type ScheduleBlock = { id: string; start: string; end: string; title: string; color: string; action?: ScheduleAction };
+export type DaySchedule = { id: string; name: string; weekdays: number[]; blocks: ScheduleBlock[]; access?: AccessCondition };
+export type ScheduleStore = { version: 1; schedules: DaySchedule[]; manualId: string | null; sleepEnabled?: boolean; automationEnabled?: boolean };
 export type ScheduleSegment = { start: number; end: number; title: string; color: string; id: string };
 export const SCHEDULE_KEY = "daystack.daySchedules.v1";
 export const SCHEDULE_EVENTS = { ready: "daystack-schedule-ready", state: "daystack-schedule-state" } as const;
 export const SCHEDULE_LABEL = "day-schedule";
 export const COLORS = ["#306c93","#217e73","#745a9f","#ad692d","#b34e62","#557845","#596d91","#9b6050"];
 export const WEEKDAYS = ["日","月","火","水","木","金","土"];
-export const EMPTY_STORE: ScheduleStore = { version: 1, schedules: [], manualId: null };
+export const EMPTY_STORE: ScheduleStore = { version: 1, schedules: [], manualId: null, sleepEnabled: false, automationEnabled: true };
 
 export function parseTime(value: string, allowEnd = false): number | null {
   if (allowEnd && value==="24:00") return 1440;
@@ -41,17 +48,57 @@ export function validateSchedule(schedule: DaySchedule): string | null {
     if(start===null||end===null||start===end) return `${i+1}番目の時刻を確認してください（開始と終了は別の時刻にしてください）。`;
     if(!/^#[0-9a-f]{6}$/i.test(block.color)) return `${i+1}番目の色が無効です。`;
   }
+  if (schedule.access) {
+    const c = schedule.access;
+    const start = parseTime(c.start), end = parseTime(c.end, true);
+    if ((c.kind !== "login" && c.kind !== "no-login") || typeof c.includeUnlock !== "boolean" || start === null || end === null || start >= end)
+      return "ログイン条件は同じ日の開始・終了時刻を指定してください。";
+  }
+  for (const block of schedule.blocks) {
+    if (!validAction(block.action)) return "自動処理の設定が無効です。";
+  }
   const segments=normalizeBlocks(schedule.blocks);
   for(let i=1;i<segments.length;i++) if(segments[i].start<segments[i-1].end) return `「${segments[i-1].title}」と「${segments[i].title}」の時間が重複しています。`;
   return null;
 }
 
-export function resolveSchedule(store: ScheduleStore, weekday: number): DaySchedule | null {
+export function localDay(time: number | Date): string {
+  const d = new Date(time);
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+}
+
+export function validAction(action: unknown): boolean {
+  if (action === undefined) return true;
+  if (!action || typeof action !== "object") return false;
+  const a = action as {kind?: string; work?: number; rest?: number; grace?: number};
+  if (a.kind === "none" || a.kind === "alarm" || a.kind === "timer") return true;
+  if (a.kind === "sleep") return Number.isInteger(a.grace) && a.grace >= 1 && a.grace <= 3;
+  if (a.kind === "pomodoro") return Number.isInteger(a.work) && a.work >= 1 && a.work <= 180 && Number.isInteger(a.rest) && a.rest >= 1 && a.rest <= 60;
+  return false;
+}
+
+export function matchesAccess(condition: AccessCondition, context?: AccessContext): boolean {
+  if (!context?.known) return false;
+  const now = new Date(context.now), today = localDay(now);
+  const start = parseTime(condition.start), end = parseTime(condition.end, true);
+  if (start === null || end === null || start >= end) return false;
+  const hit = context.events.some(event => {
+    const date = new Date(event.at), minute = date.getHours()*60+date.getMinutes();
+    return event.at <= context.now && localDay(date) === today && minute >= start && minute < end && (event.kind === "login" || condition.includeUnlock);
+  });
+  if (condition.kind === "login") return hit;
+  return now.getHours()*60+now.getMinutes() >= end && !hit;
+}
+
+export function resolveSchedule(store: ScheduleStore, weekday: number, context?: AccessContext): DaySchedule | null {
   if(store.manualId){
     const selected=store.schedules.find(s=>s.id===store.manualId);
     if(selected)return selected;
   }
-  return store.schedules.find(s=>s.weekdays.includes(weekday))??store.schedules.find(s=>s.weekdays.length===0)??null;
+  // Explicit access conditions have precedence over ordinary weekday templates.
+  return store.schedules.find(s=>s.access && (!s.weekdays.length || s.weekdays.includes(weekday)) && matchesAccess(s.access, context))
+    ??store.schedules.find(s=>!s.access && s.weekdays.includes(weekday))
+    ??store.schedules.find(s=>!s.access && s.weekdays.length===0)??null;
 }
 
 export function getCurrentSegment(segments: ScheduleSegment[], minute: number): ScheduleSegment | null {
@@ -74,5 +121,7 @@ export function decodeStore(value: unknown): ScheduleStore | null {
     if(validateSchedule(s))return null;
   }
   if(data.manualId!==null&&typeof data.manualId!=="string")return null;
-  return {version:1,schedules:data.schedules,manualId:typeof data.manualId === "string" && ids.has(data.manualId)?data.manualId:null};
+  if (data.sleepEnabled !== undefined && typeof data.sleepEnabled !== "boolean") return null;
+  if (data.automationEnabled !== undefined && typeof data.automationEnabled !== "boolean") return null;
+  return {version:1,schedules:data.schedules,manualId:typeof data.manualId === "string" && ids.has(data.manualId)?data.manualId:null,sleepEnabled:data.sleepEnabled===true,automationEnabled:data.automationEnabled!==false};
 }

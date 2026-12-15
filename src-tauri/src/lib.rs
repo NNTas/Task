@@ -1,5 +1,7 @@
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+mod automation;
+
 const TIMER_LABEL: &str = "free-timer";
 const SCHEDULE_LABEL: &str = "day-schedule";
 
@@ -130,7 +132,7 @@ async fn set_schedule_window_opacity(window: WebviewWindow, percent: u8) -> Resu
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![open_timer_window, close_timer_window, is_timer_window_open, open_schedule_window, set_schedule_window_opacity])
+        .invoke_handler(tauri::generate_handler![open_timer_window, close_timer_window, is_timer_window_open, open_schedule_window, set_schedule_window_opacity, automation::get_daystack_session, automation::daystack_alarm, automation::show_sleep_warning, automation::daystack_sleep, automation::daystack_startup_status, automation::set_daystack_startup])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(

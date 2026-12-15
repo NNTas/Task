@@ -25,7 +25,8 @@ export default function FreeTimerPanel({ state, onAction, onMove, detached = fal
         </Button>
       </div>
       <div className="ds-timer-digits">{formatTime(state.remaining)}</div>
-      <p className="text-sm text-center opacity-85">{state.pomodoro ? "🍅 ポモドーロモード" : "通常タイマー"}</p>
+      <p className="text-sm text-center opacity-85">{state.scheduled ? state.scheduled.label+" · "+state.scheduled.phase : state.pomodoro ? "🍅 ポモドーロモード" : "通常タイマー"}</p>
+      {state.scheduled ? <div className="flex justify-center"><Button variant="outline" className="ds-window-button" onClick={()=>onAction({kind:"reset"})} disabled={disabled}>自動タイマーを停止</Button></div> : <>
       <div className="flex justify-center items-center gap-3 flex-wrap">
         <Input aria-label="分" value={state.minutes} onChange={e => onAction({ kind: "minutes", value: e.target.value })} type="number" placeholder="分" className="w-24 text-center text-black" disabled={disabled || state.pomodoro || state.running} />
         <span className="text-2xl">:</span>
@@ -37,6 +38,7 @@ export default function FreeTimerPanel({ state, onAction, onMove, detached = fal
         <Button onClick={() => onAction({ kind: "reset" })} size="lg" variant="outline" className="ds-window-button" disabled={disabled}>リセット</Button>
         {!state.running && <Button onClick={() => onAction({ kind: "mode" })} size="lg" variant="outline" className="ds-window-button" disabled={disabled}>{state.pomodoro ? "通常モード" : "ポモドーロ"}</Button>}
       </div>
+      </>}
     </Card>
   );
 }

@@ -265,3 +265,11 @@
 @media(max-width:850px){.ds-schedule-editor{grid-template-columns:1fr}.ds-schedule-clock{grid-template-columns:1fr}.ds-schedule-dial{max-width:400px}}
 
 .ds-shell [hidden]{display:none!important}
+
+.ds-schedule-rule{border:1px solid var(--ds-border);border-radius:9px;padding:12px;display:grid;gap:8px}
+.ds-schedule-rule select,.ds-rule-fields input[type=time],.ds-block-action select{border:1px solid var(--ds-border);border-radius:7px;padding:7px;background:var(--ds-surface);color:var(--ds-text);font-size:13px}
+.ds-rule-fields,.ds-block-action{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.ds-rule-fields label,.ds-block-action label{display:flex;align-items:center;gap:5px;font-size:12px}
+.ds-block-action{flex:1 1 100%;border-top:1px solid var(--ds-border);padding-top:8px}
+.ds-block-action input[type=number]{width:70px}
+.ds-automation-status{font-size:12px;color:var(--ds-muted);padding:5px 20px}
