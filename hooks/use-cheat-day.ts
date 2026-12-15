@@ -9,6 +9,7 @@ export function useCheatDay(){
   const [now,setNow] = useState(0);
   const [ready,setReady] = useState(false);
   const [busy,setBusy] = useState(false);
+  const [hidden,setHidden] = useState(false);
   const [error,setError] = useState("");
   const latest=useRef(EMPTY_CHEAT);
   const inFlight=useRef(false);
@@ -19,11 +20,16 @@ export function useCheatDay(){
       if(!decoded)throw Error("invalid cheat ledger");
       latest.current=decoded;setLedger(decoded);setReady(true);
     }catch{setError("チートデイの使用履歴を読み込めません。履歴を保護するため利用を停止しました。");}
+    let disposed=false, unlisten:(()=>void)|undefined;
+    const api=getTimerBridge();
+    if(api)void api.event.listen("daystack-cheat-returned",()=>{
+      if(!disposed){setHidden(false);setNow(Date.now());}
+    }).then(fn=>{if(disposed)fn();else unlisten=fn;}).catch(()=>{});
     const refresh=()=>setNow(Date.now());
     refresh();
     const id=window.setInterval(refresh,1000);
     window.addEventListener("focus",refresh);
-    return()=>{window.clearInterval(id);window.removeEventListener("focus",refresh);};
+    return()=>{disposed=true;unlisten?.();window.clearInterval(id);window.removeEventListener("focus",refresh);};
   },[]);
   const status=now?cheatStatus(ledger,now):{today:"",active:false,remaining:CHEAT_LIMIT};
   const hide=async(store:ScheduleStore, access:AccessContext, onActivate:()=>void)=>{
@@ -37,18 +43,26 @@ export function useCheatDay(){
     if(!current.active&&!window.confirm("チートデイを1回使用しますか？ 今日のスケジュールと監視を休止します。睡眠時間には再表示されます。今月の残りは "+(current.remaining-1)+" 回です。"))return;
     const wake=cheatWakeAt(store,access,time);
     // Do not hide immediately before the bedtime notification.
-    if(wake-time<5000){setError("まもなく睡眠時間または日付変更です。");return;}
+    if(wake-time<5000){setError("睡眠時間中、またはまもなく睡眠時間・日付変更です。チートデイで収納できません。");return;}
     inFlight.current=true;setBusy(true);setError("");
     const previous=latest.current;
     try{
       localStorage.setItem(KEY,JSON.stringify(next));
-      latest.current=next;setLedger(next);
+      latest.current=next;setLedger(next);setNow(time);
       onActivate();
-      await api.core.invoke("enter_cheat_background",{wakeAt:wake});
+      await api.core.invoke("enter_cheat_background",{wakeAt:wake});setHidden(true);
     }catch(e){
       try{localStorage.setItem(KEY,JSON.stringify(previous));latest.current=previous;setLedger(previous);}catch{}
       setError("チートデイを開始できませんでした: "+String(e));
     }finally{inFlight.current=false;setBusy(false);}
   };
-  return {...status,ready,busy,error,hide};
+  // A background login condition can change the active schedule. Update the native wake
+  // deadline without extending a deadline which is already due.
+  const syncWake=(store:ScheduleStore,access:AccessContext)=>{
+    if(!hidden||!status.active)return;
+    const time=Date.now();
+    const wake=cheatWakeAt(store,access,time);
+    void getTimerBridge()?.core.invoke("update_cheat_wake",{wakeAt:Math.max(time+1000,wake)}).catch(()=>{});
+  };
+  return {...status,ready,busy,error,hide,hidden,syncWake};
 }

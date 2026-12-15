@@ -135,9 +135,12 @@ export function useScheduleAutomation(options:Options){
     };
     tick();
     const id=window.setInterval(tick,1000);
+    let disposed=false, unlisten:(()=>void)|undefined;
+    const api=getTimerBridge();
+    if(api)void api.event.listen("daystack-cheat-returned",()=>{if(!disposed)tick();}).then(fn=>{if(disposed)fn();else unlisten=fn;}).catch(()=>{});
     window.addEventListener("focus",tick);
     document.addEventListener("visibilitychange",tick);
-    return()=>{window.clearInterval(id);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);};
+    return()=>{disposed=true;unlisten?.();window.clearInterval(id);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);};
   },[options.ready]);
   return {timer,warning,seconds,status,stopTimer,cancelSleep};
 }

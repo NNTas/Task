@@ -626,6 +626,7 @@ export default function Home() {
   const windowsAccess=useWindowsAccess();
   const daySchedules=useDaySchedules(windowsAccess.context);
   const startup=useStartup();
+  useEffect(()=>{cheat.syncWake(daySchedules.store,windowsAccess.context);},[cheat.hidden,cheat.active,daySchedules.store,windowsAccess.context]);
   const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,cheatActive:cheat.active,cheatReady:cheat.ready,beep:playBeep});
   const scheduled=automation.timer;
   const idle=useIdleGuard(taskIsRunning||freeIsRunning||Boolean(scheduled&&!scheduled.phase.startsWith("休憩")),cheat.active,playBeep);

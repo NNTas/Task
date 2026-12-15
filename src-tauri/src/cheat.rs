@@ -65,6 +65,19 @@ pub async fn enter_cheat_background(window:WebviewWindow,wake_at:u64)->Result<()
 }
 
 #[tauri::command]
+pub fn update_cheat_wake(window:WebviewWindow,wake_at:u64)->Result<(),String>{
+    if window.label()!="main"{return Err("Only main window can update bedtime wake".into());}
+    let now=now_ms();
+    if wake_at<=now||wake_at>now+26*60*60*1000{return Err("Invalid wake time".into());}
+    let state=window.app_handle().state::<CheatWake>();
+    let previous=state.0.load(Ordering::SeqCst);
+    if previous>now {
+        let _=state.0.compare_exchange(previous,wake_at,Ordering::SeqCst,Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub fn daystack_idle_ms(window:WebviewWindow)->Result<u32,String>{
     if window.label()!="main"{return Err("Only main window can query idle time".into());}
     #[cfg(target_os="windows")]

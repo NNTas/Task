@@ -30,10 +30,13 @@ export function cheatWakeAt(store: ScheduleStore, access: AccessContext, now: nu
   const midnight = new Date(date.getFullYear(),date.getMonth(),date.getDate()+1).getTime();
   const schedule = resolveSchedule(store,date.getDay(),{...access,now});
   let wake = midnight;
+  const minute = date.getHours()*60+date.getMinutes();
   for(const block of schedule?.blocks ?? []) {
     if(block.action?.kind !== "sleep") continue;
-    const start = parseTime(block.start);
-    if(start === null)continue;
+    const start = parseTime(block.start), end = parseTime(block.end,true);
+    if(start === null || end === null || start === end)continue;
+    const sleeping = end < start ? minute >= start || minute < end : minute >= start && minute < end;
+    if(sleeping)return now;
     const at = new Date(date.getFullYear(),date.getMonth(),date.getDate(),Math.floor(start/60),start%60).getTime();
     if(at >= now) wake=Math.min(wake,at);
   }
