@@ -31,6 +31,18 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
     const exists=store.schedules.some(s=>s.id===draft.id);
     if(save({...store,schedules:exists?store.schedules.map(s=>s.id===draft.id?updated:s):[...store.schedules,updated]})){setDraft(updated);setDirty(false);setMessage("保存しました。");}
   };
+  const duplicate = (schedule: DaySchedule) => {
+    if (dirty && !window.confirm("未保存の変更を破棄しますか？")) return;
+    setDraft({
+      ...schedule,
+      id: newId(),
+      name: schedule.name + "（コピー）",
+      weekdays: [...schedule.weekdays],
+      blocks: schedule.blocks.map(block => ({ ...block, id: newId() })),
+    });
+    setDirty(true);
+    setMessage("");
+  };
   const remove=(id:string)=>{
     if(!window.confirm("このスケジュールを削除しますか？"))return;
     if(save({...store,schedules:store.schedules.filter(s=>s.id!==id),manualId:store.manualId===id?null:store.manualId})){
@@ -69,7 +81,7 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
           <p className="ds-schedule-sub">同じ曜日に一致する場合は、上のスケジュールを優先します。曜日未指定は予備です。</p>
           {store.schedules.map((s,i)=><div key={s.id} className={`ds-schedule-library-item ${draft?.id===s.id?"is-selected":""}`}>
             <button className="ds-schedule-library-name" onClick={()=>edit(s)}><strong>{s.name}</strong><small>{s.weekdays.length?WEEKDAYS.filter((_,d)=>s.weekdays.includes(d)).join("・"):"予備（曜日未指定）"} · {s.blocks.length}件</small></button>
-            <div className="flex gap-1"><button className="ds-icon-button" aria-label="優先度を上げる" disabled={!ready||i===0} onClick={()=>reorder(i,-1)}><ChevronUp size={15}/></button><button className="ds-icon-button" aria-label="優先度を下げる" disabled={!ready||i===store.schedules.length-1} onClick={()=>reorder(i,1)}><ChevronDown size={15}/></button><button className="ds-icon-button" aria-label="複製" disabled={!ready} onClick={()=>{if(dirty&&!window.confirm("未保存の変更を破棄しますか？"))return;setDraft({...s,id:newId(),name:s.name+"（コピー）",weekdays:[...s.weekdays],blocks:s.blocks.map(b=>({...b,id:newId()}))});setDirty(true);setMessage("");}}}><Copy size={15}/></button><button className="ds-icon-button" aria-label="削除" disabled={!ready} onClick={()=>remove(s.id)}><Trash2 size={15}/></button></div>
+            <div className="flex gap-1"><button className="ds-icon-button" aria-label="優先度を上げる" disabled={!ready||i===0} onClick={()=>reorder(i,-1)}><ChevronUp size={15}/></button><button className="ds-icon-button" aria-label="優先度を下げる" disabled={!ready||i===store.schedules.length-1} onClick={()=>reorder(i,1)}><ChevronDown size={15}/></button><button className="ds-icon-button" aria-label="複製" disabled={!ready} onClick={()=>duplicate(s)}><Copy size={15}/></button><button className="ds-icon-button" aria-label="削除" disabled={!ready} onClick={()=>remove(s.id)}><Trash2 size={15}/></button></div>
           </div>)}
         </Card>
         <Card className="ds-panel ds-schedule-panel">
