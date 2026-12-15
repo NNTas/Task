@@ -325,3 +325,5 @@
 @media(max-width:570px){
   .ds-schedule-preview-card .ds-schedule-compact,.ds-schedule-settings-fields .ds-schedule-library{grid-template-columns:minmax(0,1fr)}
 }
+
+.ds-developer-panel{background:#fff3d9;color:#634414;border-bottom:1px solid #e7c58c;padding:12px 20px;display:grid;gap:9px;font-size:12px}.ds-developer-heading,.ds-developer-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ds-developer-heading strong{font-size:14px}.ds-developer-heading span{flex:1}.ds-developer-controls label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ds-developer-controls input{background:white;color:#35240e;border:1px solid #cba96a;border-radius:6px;padding:5px}.ds-developer-now{font-variant-numeric:tabular-nums;font-weight:700}

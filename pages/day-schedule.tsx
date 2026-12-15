@@ -9,7 +9,8 @@ export default function DayScheduleWindow(){
   const [store,setStore]=useState<ScheduleStore>(EMPTY_STORE);
   const [connected,setConnected]=useState(false);
   const [access,setAccess]=useState<AccessContext>({events:[],known:false,now:0});
-  const [weekday,setWeekday]=useState(new Date().getDay());
+  const [realNow,setRealNow]=useState(0);
+  const [virtualOffset,setVirtualOffset]=useState<number|undefined>(undefined);
   const [opacity,setOpacity]=useState(100);
   const [error,setError]=useState("");
   const requested=useRef(100);
@@ -35,23 +36,25 @@ export default function DayScheduleWindow(){
     let disposed=false,cleanup:(()=>void)|undefined,heartbeat:number|undefined;
     const hello=()=>{
       if(disposed)return;
-      setWeekday(new Date().getDay());
+      setRealNow(Date.now());
       if(Date.now()-last.current>7000)setConnected(false);
       void api.event.emitTo("main",SCHEDULE_EVENTS.ready).catch(()=>{});
     };
     void api.event.listen<unknown>(SCHEDULE_EVENTS.state,event=>{
       if(disposed)return;
-      const payload=event.payload as {store?:unknown;access?:AccessContext};
+      const payload=event.payload as {store?:unknown;access?:AccessContext;virtualOffset?:number};
       const next=decodeStore(payload?.store??event.payload);
       if(!next)return;
       if(payload?.access&&Array.isArray(payload.access.events))setAccess(payload.access);
-      setStore(next);last.current=Date.now();setConnected(true);
+      setVirtualOffset(typeof payload?.virtualOffset==="number"?payload.virtualOffset:undefined);
+      setStore(next);last.current=Date.now();setRealNow(last.current);setConnected(true);
     }).then(fn=>{if(disposed){fn();return;}cleanup=fn;hello();heartbeat=window.setInterval(hello,2000);}).catch(()=>setError("メイン画面との接続に失敗しました。"));
     return()=>{disposed=true;cleanup?.();if(heartbeat!==undefined)window.clearInterval(heartbeat);};
   },[]);
+  const now=(realNow||Date.now())+(virtualOffset??0);
   return <div className="ds-shell ds-schedule-window"><Head><title>DayStack — デイスケジュール</title></Head>
     <div className="ds-schedule-window-head"><strong>デイスケジュール</strong><label>透明度 <input type="range" min="20" max="100" value={opacity} onChange={e=>changeOpacity(Number(e.target.value))}/>{opacity}%</label></div>
-    <ScheduleClock schedule={resolveSchedule(store,weekday,{...access,now:Date.now()})} compact/>
+    <ScheduleClock schedule={resolveSchedule(store,new Date(now).getDay(),{...access,now})} compact virtualNow={virtualOffset===undefined?undefined:now}/>
     <p role="status" className="ds-secondary-status">{error||(connected?"メイン画面と同期中":"メイン画面に接続中…")}</p>
   </div>;
 }

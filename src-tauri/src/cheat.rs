@@ -36,6 +36,7 @@ pub fn setup(app:&AppHandle)->tauri::Result<()>{
     let handle=app.clone();
     std::thread::spawn(move||loop{
         std::thread::sleep(Duration::from_secs(1));
+        if handle.state::<crate::automation::DeveloperMode>().enabled(){continue;}
         let wake=handle.state::<CheatWake>().0.load(Ordering::SeqCst);
         if wake!=0&&now_ms()>=wake{
             if handle.state::<CheatWake>().0.compare_exchange(wake,0,Ordering::SeqCst,Ordering::SeqCst).is_ok(){

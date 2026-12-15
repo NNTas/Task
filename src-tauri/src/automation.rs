@@ -163,9 +163,29 @@ pub fn show_sleep_warning(window:tauri::WebviewWindow)->Result<(),String>{
     let _=window.unminimize();
     window.set_focus().map_err(|e|e.to_string())
 }
+#[derive(Default)]
+pub struct DeveloperMode(std::sync::atomic::AtomicBool);
+impl DeveloperMode {
+    pub fn enabled(&self)->bool { self.0.load(std::sync::atomic::Ordering::SeqCst) }
+}
+#[tauri::command]
+pub fn daystack_developer_available(window:tauri::WebviewWindow)->Result<bool,String>{
+    require_main(&window)?;
+    Ok(cfg!(debug_assertions))
+}
+#[tauri::command]
+pub fn set_daystack_developer_mode(window:tauri::WebviewWindow,enabled:bool)->Result<(),String>{
+    use tauri::Manager;
+    require_main(&window)?;
+    if enabled && !cfg!(debug_assertions){return Err("Developer mode is available only in debug builds".into());}
+    window.app_handle().state::<DeveloperMode>().0.store(enabled,std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
 #[tauri::command]
 pub async fn daystack_sleep(window:tauri::WebviewWindow)->Result<(),String>{
+    use tauri::Manager;
     require_main(&window)?;
+    if window.app_handle().state::<DeveloperMode>().enabled(){return Err("Developer mode: physical sleep blocked".into());}
     #[cfg(target_os="windows")]
     {tauri::async_runtime::spawn_blocking(windows_automation::sleep).await.map_err(|e|e.to_string())?}
     #[cfg(not(target_os="windows"))]

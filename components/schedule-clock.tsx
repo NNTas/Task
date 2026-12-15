@@ -7,8 +7,9 @@ function point(minute: number, radius: number) {
   return { x: 180 + Math.cos(angle) * radius, y: 180 + Math.sin(angle) * radius };
 }
 
-export default function ScheduleClock({ schedule, compact = false }: { schedule: DaySchedule | null; compact?: boolean }) {
-  const [now, setNow] = useState<Date | null>(null);
+export default function ScheduleClock({ schedule, compact = false, virtualNow }: { schedule: DaySchedule | null; compact?: boolean; virtualNow?:number }) {
+  const [realNow, setNow] = useState<Date | null>(null);
+  const now=virtualNow?new Date(virtualNow):realNow;
   useEffect(() => {
     setNow(new Date());
     const id = window.setInterval(() => setNow(new Date()), 1000);

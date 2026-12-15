@@ -6,11 +6,11 @@ import { Card } from "@/components/ui/card";
 import ScheduleClock from "@/components/schedule-clock";
 import { COLORS, WEEKDAYS, resolveSchedule, validateSchedule, type DaySchedule, type ScheduleBlock, type ScheduleStore, type AccessContext, type ScheduleAction } from "@/lib/day-schedule";
 
-type Props = { mode: "display" | "settings"; store: ScheduleStore; ready: boolean; error: string; save: (next: ScheduleStore)=>boolean; open: ()=>void; opening: boolean; access: AccessContext; accessStatus: string };
+type Props = { mode: "display" | "settings"; store: ScheduleStore; ready: boolean; error: string; save: (next: ScheduleStore)=>boolean; open: ()=>void; opening: boolean; access: AccessContext; accessStatus: string; virtualNow?:number };
 const newId=()=>crypto.randomUUID();
 const newSchedule=():DaySchedule=>({id:newId(),name:"新しいスケジュール",weekdays:[],blocks:[]});
 
-export default function DayScheduleWorkspace({mode,store,ready,error,save,open,opening,access,accessStatus}:Props){
+export default function DayScheduleWorkspace({mode,store,ready,error,save,open,opening,access,accessStatus,virtualNow}:Props){
   const [draft,setDraft]=useState<DaySchedule|null>(null);
   const [message,setMessage]=useState("");
   const [weekday,setWeekday]=useState(new Date().getDay());
@@ -30,7 +30,7 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
   const preview=draft?{...draft,name:draft.name.trim()||"名称未入力",blocks:draft.blocks.map(block=>({...block,title:block.title.trim()||"予定名未入力"}))}:null;
   const previewIssue=draft?validateSchedule(draft):null;
   useEffect(()=>{const id=window.setInterval(()=>setWeekday(new Date().getDay()),15000);return()=>window.clearInterval(id);},[]);
-  const active=resolveSchedule(store,weekday,access);
+  const active=resolveSchedule(store,virtualNow?new Date(virtualNow).getDay():weekday,access);
   const edit=(schedule:DaySchedule)=>{
     if(dirty&&!window.confirm("未保存の変更を破棄しますか？"))return;
     setDraft({...schedule,weekdays:[...schedule.weekdays],blocks:schedule.blocks.map(b=>({...b}))});setDirty(false);setMessage("");
@@ -80,7 +80,7 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
       <Card className="ds-panel ds-schedule-panel">
         <div className="ds-schedule-controls"><label>表示スケジュール<select value={store.manualId??""} disabled={!ready} onChange={e=>save({...store,manualId:e.target.value||null})}><option value="">自動選択（条件・曜日）</option>{store.schedules.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><Button onClick={open} disabled={!ready||opening}><ExternalLink size={16}/>別窓で表示</Button></div>
         <p className="ds-schedule-sub">{store.manualId?"手動選択中":active?"条件・曜日から選択中":"条件に一致するスケジュールがありません。設定画面で作成してください。"}</p>
-        <ScheduleClock schedule={active}/>
+        <ScheduleClock schedule={active} virtualNow={virtualNow}/>
       </Card>
     </main>
   );
@@ -150,7 +150,7 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
           <h2 className="ds-section-heading">プレビュー</h2>
           <p className="ds-schedule-sub">{draft?"編集中の内容をリアルタイム表示":"スケジュールを選択するとここに表示されます。"}</p>
           {previewIssue&&<p className="ds-preview-note" role="status">{previewIssue}（プレビューは参考表示）</p>}
-          <ScheduleClock schedule={preview} compact/>
+          <ScheduleClock schedule={preview} compact virtualNow={virtualNow}/>
         </Card>
       </aside>
     </main>

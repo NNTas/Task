@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { decodeStore, EMPTY_STORE, SCHEDULE_KEY, SCHEDULE_EVENTS, SCHEDULE_LABEL, type ScheduleStore, type AccessContext } from "@/lib/day-schedule";
 import { getTimerBridge } from "@/lib/timer-window";
 
-export function useDaySchedules(access: AccessContext) {
+export function useDaySchedules(access: AccessContext, virtualOffset?:number) {
   const [store, setStore] = useState<ScheduleStore>(EMPTY_STORE);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
   const latest = useRef(EMPTY_STORE);
   const latestAccess = useRef(access);
-  useEffect(()=>{latestAccess.current=access;},[access]);
+  const latestOffset=useRef(virtualOffset);
+  useEffect(()=>{latestAccess.current=access;latestOffset.current=virtualOffset;},[access,virtualOffset]);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SCHEDULE_KEY);
@@ -29,7 +30,7 @@ export function useDaySchedules(access: AccessContext) {
     let disposed = false;
     let cleanup: (() => void) | undefined;
     void api.event.listen(SCHEDULE_EVENTS.ready, () => {
-      if (!disposed) void api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:latest.current,access:latestAccess.current}).catch(()=>{});
+      if (!disposed) void api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:latest.current,access:latestAccess.current,virtualOffset:latestOffset.current}).catch(()=>{});
     }).then(fn=>{if(disposed)fn();else cleanup=fn;}).catch(()=>{});
     return ()=>{disposed=true;cleanup?.();};
   }, [ready]);
@@ -41,7 +42,7 @@ export function useDaySchedules(access: AccessContext) {
       setStore(next);
       setError("");
       const api=getTimerBridge();
-      if(api)void api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:next,access:latestAccess.current}).catch(()=>{});
+      if(api)void api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:next,access:latestAccess.current,virtualOffset:latestOffset.current}).catch(()=>{});
       return true;
     } catch {setError("スケジュールを保存できませんでした。空き容量などを確認してください。");return false;}
   };
@@ -52,7 +53,7 @@ export function useDaySchedules(access: AccessContext) {
     setOpening(true);
     try{
       await api.core.invoke("open_schedule_window");
-      await api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:latest.current,access:latestAccess.current}).catch(()=>{});
+      await api.event.emitTo(SCHEDULE_LABEL,SCHEDULE_EVENTS.state,{store:latest.current,access:latestAccess.current,virtualOffset:latestOffset.current}).catch(()=>{});
     }catch{setError("スケジュールの別窓を開けませんでした。");}
     finally{setOpening(false);}
   };

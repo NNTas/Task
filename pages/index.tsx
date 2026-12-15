@@ -13,6 +13,8 @@ import { useWindowsAccess } from "@/hooks/use-windows-access";
 import { useScheduleAutomation } from "@/hooks/use-schedule-automation";
 import { useStartup } from "@/hooks/use-startup";
 import { useCheatDay } from "@/hooks/use-cheat-day";
+import { useDeveloperMode } from "@/hooks/use-developer-mode";
+import DeveloperPanel from "@/components/developer-panel";
 import { useIdleGuard } from "@/hooks/use-idle-guard";
 import TaskCard from "@/components/task-card";
 import FreeTimerPanel from "@/components/free-timer-panel";
@@ -96,9 +98,11 @@ export default function Home() {
     return daily.length > 0 && daily.every(t => t.completed);
   };
 
-  const cheat = useCheatDay();
+  const dev = useDeveloperMode();
+  const realCheat = useCheatDay();
+  const cheat = {...realCheat,active:dev.enabled&&dev.cheatOverride!==null?dev.cheatOverride:realCheat.active};
   const hasPendingDaily = todos.some(t => t.isDaily && !t.completed);
-  const monitoringRequired = storageReady && cheat.ready && !cheat.active && isSabotageMode && hasPendingDaily;
+  const monitoringRequired = storageReady && cheat.ready && !dev.enabled && !cheat.active && isSabotageMode && hasPendingDaily;
   const allDailyCompleted = isAllDailyCompleted();
 
   // TauriではOSのウィンドウAPI、ブラウザではFullscreen APIを使用。
@@ -569,12 +573,7 @@ export default function Home() {
     }
   };
 
-  const [currentTime, setCurrentTime] = useState<Date | null>(null);
-  useEffect(() => {
-    setCurrentTime(new Date());
-    const t = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const currentTime=dev.now?new Date(dev.now):null;
 
 
   const getDateColor = (dateStr: string) => {
@@ -624,10 +623,11 @@ export default function Home() {
   };
 
   const windowsAccess=useWindowsAccess();
-  const daySchedules=useDaySchedules(windowsAccess.context);
+  const scheduleAccess=dev.enabled?{...windowsAccess.context,now:dev.now}:windowsAccess.context;
+  const daySchedules=useDaySchedules(scheduleAccess,dev.enabled?dev.offset:undefined);
   const startup=useStartup();
-  useEffect(()=>{cheat.syncWake(daySchedules.store,windowsAccess.context);},[cheat.wakeArmed,cheat.active,daySchedules.store,windowsAccess.context]);
-  const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,cheatActive:cheat.active,cheatReady:cheat.ready,beep:playBeep});
+  useEffect(()=>{if(!dev.enabled)realCheat.syncWake(daySchedules.store,windowsAccess.context);},[dev.enabled,realCheat.wakeArmed,realCheat.active,daySchedules.store,windowsAccess.context]);
+  const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:scheduleAccess,manualRunning:freeIsRunning,cheatActive:cheat.active,cheatReady:cheat.ready,beep:playBeep,developer:dev});
   const scheduled=automation.timer;
   const idle=useIdleGuard(taskIsRunning||freeIsRunning||Boolean(scheduled&&!scheduled.phase.startsWith("休憩")),cheat.active,playBeep);
 
@@ -689,8 +689,9 @@ export default function Home() {
           <h2 className="text-2xl font-bold">睡眠時間になりました</h2>
           <p className="mt-2">{automation.warning.title} · 作業中のファイルを保存してください。</p>
           <p className="text-5xl font-mono my-5">{formatTime(automation.seconds)}</p>
-          <p className="mb-4">PCがスリープするまで</p>
+          <p className="mb-4">{dev.enabled?"テスト：強制睡眠発動まで（PCはスリープしません）":"PCがスリープするまで"}</p>
           <Button variant="outline" onClick={automation.cancelSleep}>今回のみキャンセル</Button>
+          {dev.enabled&&<div className="flex flex-wrap justify-center gap-2 mt-3"><Button onClick={()=>{dev.setSleepBypass(true);automation.cancelSleep();}}>俺は寝ない</Button><Button variant="outline" onClick={()=>dev.advance(1)}>+1分</Button><Button variant="outline" onClick={()=>dev.advance(3)}>+3分</Button></div>}
         </div>
       </div>}
       {/* パスワード設定ダイアログ（モード開始時） */}
@@ -911,7 +912,8 @@ export default function Home() {
               <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
               <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
               <button type="button" aria-pressed={startup.enabled===true} disabled={startup.busy||startup.enabled===null} onClick={()=>void startup.toggle()} title="Windowsログイン時にDayStackを起動"><span>自動起動 {startup.enabled===null?"—":startup.enabled?"ON":"OFF"}</span></button>
-              <button type="button" className={cheat.active?"ds-cheat-active":""} disabled={!cheat.ready||cheat.busy||!daySchedules.ready||Boolean(automation.warning)||(!cheat.active&&cheat.remaining===0)} onClick={()=>void cheat.hide(daySchedules.store,windowsAccess.context,()=>{resetTaskTimer();setFreeIsRunning(false);automation.stopTimer();leaveFullscreen();closeAllPanels();})} title="月2回まで、今日の予定を休止"><span>{cheat.active?"チートデイ · 最小化":"チートデイ "+cheat.remaining+"/2"}</span></button>
+              <button type="button" className={cheat.active?"ds-cheat-active":""} disabled={dev.enabled||!cheat.ready||cheat.busy||!daySchedules.ready||Boolean(automation.warning)||(!cheat.active&&cheat.remaining===0)} onClick={()=>void cheat.hide(daySchedules.store,windowsAccess.context,()=>{resetTaskTimer();setFreeIsRunning(false);automation.stopTimer();leaveFullscreen();closeAllPanels();})} title="月2回まで、今日の予定を休止"><span>{cheat.active?"チートデイ · 最小化":"チートデイ "+cheat.remaining+"/2"}</span></button>
+              {dev.available&&<button type="button" className={dev.enabled?"ds-cheat-active":""} aria-pressed={dev.enabled} disabled={dev.busy} onClick={()=>{closeAllPanels();void dev.toggle();}}><span>開発者モード {dev.enabled?"ON":"OFF"}</span></button>}
               <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
             </nav>
             <div className="ds-header-actions">
@@ -945,6 +947,8 @@ export default function Home() {
           </div>
         )}
       </div>
+      <DeveloperPanel dev={dev} cheatActive={cheat.active}/>
+      {dev.error&&<div role="alert" className="ds-timer-error">{dev.error}</div>}
       {cheat.active&&<div className="ds-automation-status ds-cheat-banner" role="status">チートデイ中 · 本日の予定・監視は休止中（睡眠を除く） · 今月残り {cheat.remaining} 回</div>}
       {cheat.error&&<div className="ds-timer-error" role="alert">{cheat.error}</div>}
       {idle.error&&<div className="ds-timer-error" role="alert">{idle.error}</div>}
@@ -959,7 +963,7 @@ export default function Home() {
 
       <div>
         <div hidden={activeTab !== "schedule-display" && activeTab !== "schedule-settings"}>
-          <DayScheduleWorkspace mode={activeTab === "schedule-settings" ? "settings" : "display"} store={daySchedules.store} ready={daySchedules.ready} error={daySchedules.error} save={daySchedules.save} open={() => void daySchedules.open()} opening={daySchedules.opening} access={windowsAccess.context} accessStatus={windowsAccess.status} />
+          <DayScheduleWorkspace mode={activeTab === "schedule-settings" ? "settings" : "display"} store={daySchedules.store} ready={daySchedules.ready} error={daySchedules.error} save={daySchedules.save} open={() => void daySchedules.open()} opening={daySchedules.opening} access={scheduleAccess} accessStatus={windowsAccess.status} virtualNow={dev.enabled?dev.now:undefined} />
         </div>
         {activeTab === "calendar" && (
           <div className="ds-content">
