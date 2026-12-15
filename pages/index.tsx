@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Layers, LayoutDashboard, CalendarDays, Settings2, Clock3, Plus, ListTodo, Repeat2, Timer, X, Shield, CheckCircle2 } from "lucide-react";
+import { Layers, LayoutDashboard, CalendarDays, KeyRound, Clock3, Plus, ListTodo, Repeat2, Timer, ExternalLink, Shield, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import TaskCard from "@/components/task-card";
+import FreeTimerPanel from "@/components/free-timer-panel";
+import { useTimerWindow } from "@/hooks/use-timer-window";
+import type { TimerAction, TimerSnapshot } from "@/lib/timer-window";
 import { getDesktopWindow } from "@/lib/desktop-window";
 import {
   formatTime, getDaysInMonth, getFirstDayOfMonth, formatJapaneseDate, sortTodos,
@@ -40,7 +43,6 @@ export default function Home() {
   const [clockSize, setClockSize] = useState<"small" | "medium" | "large" | "none">("medium");
   const [clockOpacity, setClockOpacity] = useState(100);
   const [showClockMenu, setShowClockMenu] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"tasks" | "calendar">("tasks");
   const [showTaskInputPanel, setShowTaskInputPanel] = useState(false);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>("");
@@ -133,7 +135,6 @@ export default function Home() {
     // 明示操作時だけ保存する。初回読み込み時の false で上書きしない。
     localStorage.setItem("sabotageMode", "true");
     setIsSabotageMode(true);
-    setSidebarOpen(false);
     if (hasPendingDaily && !getDesktopWindow()) enterFullscreen();
   };
 
@@ -593,7 +594,6 @@ export default function Home() {
 
   const closeAllPanels = () => {
     setShowClockMenu(false);
-    setSidebarOpen(false);
     setShowTaskInputPanel(false);
     setDeleteConfirmTodo(null);
   };
@@ -613,35 +613,44 @@ export default function Home() {
     setTodos(prevTodos => prevTodos.map(t => t.id === todo.id ? { ...t, completed: true, completedCount: (t.completedCount || 0) + 1 } : t));
   };
 
+  const timerSnapshot: TimerSnapshot = {
+    minutes: freeMinutesInput,
+    seconds: freeSecondsInput,
+    remaining: freeRemaining,
+    running: freeIsRunning,
+    pomodoro: freeIsPomodoro,
+  };
+
+  const handleTimerAction = (action: TimerAction) => {
+    switch (action.kind) {
+      case "minutes":
+        if (!freeIsRunning && !freeIsPomodoro) setFreeMinutesInput(action.value);
+        break;
+      case "seconds":
+        if (!freeIsRunning && !freeIsPomodoro) setFreeSecondsInput(action.value);
+        break;
+      case "start":
+        if (!freeIsRunning) startFreeTimer();
+        break;
+      case "toggle":
+        setFreeIsRunning(prev => !prev);
+        break;
+      case "reset":
+        setFreeIsRunning(false);
+        setFreeRemaining(freeIsPomodoro ? 25 * 60 : 0);
+        break;
+      case "mode":
+        if (!freeIsRunning) setFreeIsPomodoro(prev => !prev);
+        break;
+    }
+  };
+  const timerWindow = useTimerWindow(timerSnapshot, handleTimerAction);
+
   const dailyDone = dailyTodos.filter(todo => todo.completed).length;
   const dailyPercent = dailyTodos.length ? Math.round(dailyDone / dailyTodos.length * 100) : 0;
 
   return (
     <div className="ds-shell">
-      {/* サボり監視モードの常駐バー */}
-      {monitoringRequired && (
-        <div className="ds-monitor fixed bottom-0 left-0 right-0 z-[60] text-white text-center px-3 py-3">
-          <p className="text-lg font-bold">サボり監視中！ 残りタスク: {todos.filter(t => t.isDaily && !t.completed).length}個</p>
-          <p className="text-sm" role="status">
-            {isFullscreen ? "全画面表示中" : fullscreenError || "全画面表示が解除されています。監視モードは継続中です。"}
-          </p>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {isFullscreen ? (
-              <Button onClick={leaveFullscreen} className="bg-white text-red-700 hover:bg-gray-100">
-                全画面解除
-              </Button>
-            ) : (
-              <Button onClick={enterFullscreen} className="bg-white text-red-700 hover:bg-gray-100">
-                全画面表示に戻る
-              </Button>
-            )}
-            <Button onClick={requestStopSabotageMode} className="bg-gray-700 text-white hover:bg-gray-800">
-              モード解除
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* パスワード設定ダイアログ（モード開始時） */}
       {showPasswordPrompt && (
         <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
@@ -844,30 +853,38 @@ export default function Home() {
         </div>
       )}
 
-      {(sidebarOpen || showClockMenu || showTaskInputPanel || deleteConfirmTodo || overdueAlert.length > 0) && (
+      {(showClockMenu || showTaskInputPanel || deleteConfirmTodo || overdueAlert.length > 0) && (
         <div className="fixed inset-0 bg-black/50 z-20" onClick={closeAllPanels} />
       )}
 
-      <header className="ds-header">
-        <div className="ds-header-inner">
-          <div className="ds-brand"><span className="ds-logo"><Layers size={23} strokeWidth={2.4} /></span><span>DayStack<small>DAILY WORKSPACE</small></span></div>
-          <nav className="ds-nav" aria-label="メインメニュー">
-            <button type="button" aria-current={activeTab === "tasks" ? "page" : undefined} onClick={() => { setActiveTab("tasks"); closeAllPanels(); }}><LayoutDashboard size={17} /> <span>タスク</span></button>
-            <button type="button" aria-current={activeTab === "calendar" ? "page" : undefined} onClick={() => { setActiveTab("calendar"); closeAllPanels(); }}><CalendarDays size={17} /> <span>カレンダー</span></button>
-          </nav>
-          <div className="ds-header-actions">
-            {currentTime && clockSize !== "none" && <span className={`ds-clock ds-clock-${clockSize}`} style={{ opacity: clockOpacity / 100 }}>{currentTime.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
-            <button type="button" className="ds-icon-button" aria-label="時計の設定" title="時計の設定" aria-expanded={showClockMenu} onClick={() => { setSidebarOpen(false); setShowClockMenu(!showClockMenu); }}><Clock3 size={19} /></button>
-            <button type="button" className="ds-icon-button" aria-label="設定" title="設定" aria-expanded={sidebarOpen} onClick={() => { setShowClockMenu(false); setSidebarOpen(!sidebarOpen); }}><Settings2 size={19} /></button>
+      <div className="ds-toolbar-frame">
+        <header className="ds-header" style={{ opacity: clockOpacity / 100 }}>
+          <div className="ds-header-inner">
+            <div className="ds-brand"><span className="ds-logo"><Layers size={23} strokeWidth={2.4} /></span><span>DayStack<small>DAILY WORKSPACE</small></span></div>
+            <nav className="ds-nav ds-toolbar-nav" aria-label="メインメニュー">
+              <button type="button" aria-current={activeTab === "tasks" ? "page" : undefined} onClick={() => { setActiveTab("tasks"); closeAllPanels(); }}><LayoutDashboard size={17} /> <span>タスク</span></button>
+              <button type="button" aria-current={activeTab === "calendar" ? "page" : undefined} onClick={() => { setActiveTab("calendar"); closeAllPanels(); }}><CalendarDays size={17} /> <span>カレンダー</span></button>
+              <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
+              <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
+              <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
+            </nav>
+            <div className="ds-header-actions">
+              {currentTime && clockSize !== "none" && <span className={`ds-clock ds-clock-${clockSize}`}>{currentTime.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
+              <button type="button" className="ds-icon-button" aria-label="時計・タスクバーの設定" title="時計・タスクバーの設定" aria-expanded={showClockMenu} onClick={() => setShowClockMenu(!showClockMenu)}><Clock3 size={19} /></button>
+            </div>
           </div>
-        </div>
-      </header>
-
-      <div className="fixed top-[76px] right-5 z-50">
+          {monitoringRequired && (
+            <div className="ds-toolbar-monitor" role="status">
+              <span><Shield size={15} /> サボり監視中 · 残り {dailyTodos.length - dailyDone} 件</span>
+              <span>{isFullscreen ? "全画面表示中" : fullscreenError || "全画面解除中（監視は継続）"}</span>
+              <button type="button" onClick={isFullscreen ? leaveFullscreen : enterFullscreen}>{isFullscreen ? "全画面解除" : "全画面に戻る"}</button>
+            </div>
+          )}
+        </header>
         {showClockMenu && (
-          <div className="ds-popover w-64">
+          <div className="ds-popover ds-toolbar-popover w-64">
             <div className="mb-6">
-              <p className="text-lg font-medium mb-3">サイズ</p>
+              <p className="text-lg font-medium mb-3">時計のサイズ</p>
               {["なし", "小", "中", "大"].map(size => (
                 <button key={size} className="block w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg" onClick={() => setClockSize(size === "なし" ? "none" : size === "小" ? "small" : size === "中" ? "medium" : "large")}>
                   {size} {clockSize === (size === "なし" ? "none" : size === "小" ? "small" : size === "中" ? "medium" : "large") && "✓"}
@@ -875,51 +892,16 @@ export default function Home() {
               ))}
             </div>
             <div>
-              <p className="text-lg font-medium mb-3">透明度: {clockOpacity}%</p>
-              <input type="range" min="20" max="100" value={clockOpacity} onChange={(e) => setClockOpacity(Number(e.target.value))} className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" />
+              <label htmlFor="toolbar-opacity" className="block text-sm font-medium mb-3">タスクバー全体の透明度: {clockOpacity}%</label>
+              <input id="toolbar-opacity" type="range" min="20" max="100" value={clockOpacity} onChange={(e) => setClockOpacity(Number(e.target.value))} className="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" />
             </div>
-            <button onClick={() => setShowClockMenu(false)} className="mt-6 w-full py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
-              閉じる
-            </button>
+            <Button onClick={() => setShowClockMenu(false)} className="mt-5 w-full">閉じる</Button>
           </div>
         )}
       </div>
+      {timerWindow.error && <div className="ds-timer-error" role="alert">{timerWindow.error}</div>}
 
-  <div className={`ds-settings fixed right-0 top-0 h-full w-80 max-w-full z-[70] transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
-        <div className="p-8">
-          <button onClick={() => setSidebarOpen(false)} className="ds-icon-button mb-5" aria-label="設定を閉じる"><X size={20} /></button>
-          <h2 className="text-2xl font-semibold mb-6">設定</h2>
-          <div className="space-y-4">
-            <button onClick={() => { setActiveTab("tasks"); setSidebarOpen(false); }} className={`w-full text-left text-xl py-4 px-6 rounded-xl transition-all ${activeTab === "tasks" ? "bg-blue-500 text-white shadow-lg" : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"}`}>
-              タスク管理
-            </button>
-            <button onClick={() => { setActiveTab("calendar"); setSidebarOpen(false); }} className={`w-full text-left text-xl py-4 px-6 rounded-xl transition-all ${activeTab === "calendar" ? "bg-blue-500 text-white shadow-lg" : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"}`}>
-              カレンダー
-            </button>
-            <Button onClick={requestChangePassword} className="w-full text-xl py-6 bg-purple-600 hover:bg-purple-700 text-white">
-              パスワード変更
-            </Button>
-            {!isSabotageMode && (
-              <Button
-                onClick={startSabotageMode}
-                className="w-full text-xl py-6 bg-red-600 hover:bg-red-700 text-white"
-              >
-                サボり監視モード開始
-              </Button>
-            )}
-            {isSabotageMode && (
-              <Button
-                onClick={requestStopSabotageMode}
-                className="w-full text-xl py-6 bg-gray-600 hover:bg-gray-700 text-white"
-              >
-                モード解除（パスワード必要）
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-  <div className={`transition-all duration-500 ${monitoringRequired ? "pb-40" : ""}`}>
+      <div>
         {activeTab === "calendar" && (
           <div className="ds-content">
             <div className="max-w-5xl mx-auto">
@@ -1111,52 +1093,17 @@ export default function Home() {
               </div>
             </div>
 
-            <Card className="ds-free-timer">
-              <h2 className="ds-timer-title"><Timer size={20} /> フリータイマー</h2>
-              <div className="ds-timer-digits">{formatTime(freeRemaining)}</div>
-              <p className="text-sm text-center mb-3 opacity-85">{freeIsPomodoro ? "🍅 ポモドーロモード" : "通常タイマー"}</p>
-
-              <div className="flex justify-center items-center gap-4 mb-8">
-                <Input
-                  value={freeMinutesInput}
-                  onChange={e => setFreeMinutesInput(e.target.value)}
-                  type="number"
-                  placeholder="分"
-                  className="w-24 text-center text-black"
-                  disabled={freeIsPomodoro || freeIsRunning}
-                />
-                <span className="text-4xl">:</span>
-                <Input
-                  value={freeSecondsInput}
-                  onChange={e => setFreeSecondsInput(e.target.value)}
-                  type="number"
-                  placeholder="秒"
-                  className="w-24 text-center text-black"
-                  min="0"
-                  max="59"
-                  disabled={freeIsPomodoro || freeIsRunning}
-                />
-              </div>
-
-              <div className="flex justify-center gap-2 flex-wrap">
-                {!freeIsRunning && (
-                  <Button onClick={startFreeTimer} size="lg" className="text-sm px-5 py-5">
-                    スタート
-                  </Button>
-                )}
-                <Button onClick={() => setFreeIsRunning(!freeIsRunning)} size="lg" variant="secondary" className="text-sm px-5 py-5 text-black">
-                  {freeIsRunning ? "ポーズ" : "再開"}
-                </Button>
-                <Button onClick={() => { setFreeIsRunning(false); setFreeRemaining(freeIsPomodoro ? 25*60 : 0); }} size="lg" variant="outline" className="text-sm px-5 py-5 text-black border-2 border-white">
-                  リセット
-                </Button>
-                {!freeIsRunning && (
-                  <Button onClick={() => setFreeIsPomodoro(!freeIsPomodoro)} size="lg" variant="outline" className="text-sm px-5 py-5 text-black border-2 border-white">
-                    {freeIsPomodoro ? "通常モード" : "ポモドーロ"}
-                  </Button>
-                )}
-              </div>
-            </Card>
+            {timerWindow.detached ? (
+              <Card className="ds-panel ds-timer-docked">
+                <div><h2 className="ds-section-heading"><Timer size={19} /> フリータイマー</h2><p className="text-sm text-gray-500 mt-1">別ウィンドウで表示中 · {formatTime(freeRemaining)}</p></div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => void timerWindow.open()} disabled={timerWindow.busy}>別窓を表示</Button>
+                  <Button onClick={() => void timerWindow.close()} disabled={timerWindow.busy}>元の画面に戻す</Button>
+                </div>
+              </Card>
+            ) : (
+              <FreeTimerPanel state={timerSnapshot} onAction={handleTimerAction} onMove={() => void timerWindow.open()} busy={timerWindow.busy} />
+            )}
           </main>
         )}
       </div>
