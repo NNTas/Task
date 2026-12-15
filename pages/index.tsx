@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+import DayScheduleWorkspace from "@/components/day-schedule-workspace";
+import { useDaySchedules } from "@/hooks/use-day-schedules";
 import TaskCard from "@/components/task-card";
 import FreeTimerPanel from "@/components/free-timer-panel";
 import { useTimerWindow } from "@/hooks/use-timer-window";
@@ -43,7 +45,7 @@ export default function Home() {
   const [clockSize, setClockSize] = useState<"small" | "medium" | "large" | "none">("medium");
   const [clockOpacity, setClockOpacity] = useState(100);
   const [showClockMenu, setShowClockMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<"tasks" | "calendar">("tasks");
+  const [activeTab, setActiveTab] = useState<"tasks" | "calendar" | "schedule-display" | "schedule-settings">("tasks");
   const [showTaskInputPanel, setShowTaskInputPanel] = useState(false);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>("");
 
@@ -645,6 +647,7 @@ export default function Home() {
     }
   };
   const timerWindow = useTimerWindow(timerSnapshot, handleTimerAction);
+  const daySchedules = useDaySchedules();
 
   const dailyDone = dailyTodos.filter(todo => todo.completed).length;
   const dailyPercent = dailyTodos.length ? Math.round(dailyDone / dailyTodos.length * 100) : 0;
@@ -864,6 +867,8 @@ export default function Home() {
             <nav className="ds-nav ds-toolbar-nav" aria-label="メインメニュー">
               <button type="button" aria-current={activeTab === "tasks" ? "page" : undefined} onClick={() => { setActiveTab("tasks"); closeAllPanels(); }}><LayoutDashboard size={17} /> <span>タスク</span></button>
               <button type="button" aria-current={activeTab === "calendar" ? "page" : undefined} onClick={() => { setActiveTab("calendar"); closeAllPanels(); }}><CalendarDays size={17} /> <span>カレンダー</span></button>
+              <button type="button" aria-current={activeTab === "schedule-display" ? "page" : undefined} onClick={() => { setActiveTab("schedule-display"); closeAllPanels(); }}><Clock3 size={17} /> <span>スケジュール表示</span></button>
+              <button type="button" aria-current={activeTab === "schedule-settings" ? "page" : undefined} onClick={() => { setActiveTab("schedule-settings"); closeAllPanels(); }}><CalendarDays size={17} /> <span>スケジュール設定</span></button>
               <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
               <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
               <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
@@ -902,6 +907,9 @@ export default function Home() {
       {timerWindow.error && <div className="ds-timer-error" role="alert">{timerWindow.error}</div>}
 
       <div>
+        <div hidden={activeTab !== "schedule-display" && activeTab !== "schedule-settings"}>
+          <DayScheduleWorkspace mode={activeTab === "schedule-settings" ? "settings" : "display"} store={daySchedules.store} ready={daySchedules.ready} error={daySchedules.error} save={daySchedules.save} open={() => void daySchedules.open()} opening={daySchedules.opening} />
+        </div>
         {activeTab === "calendar" && (
           <div className="ds-content">
             <div className="max-w-5xl mx-auto">
