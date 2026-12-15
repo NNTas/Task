@@ -34,7 +34,8 @@ export function normalizeBlocks(blocks: ScheduleBlock[]): ScheduleSegment[] {
 
 export function validateSchedule(schedule: DaySchedule): string | null {
   if(!schedule.name.trim()) return "スケジュール名を入力してください。";
-  for(const [i,block] of schedule.blocks.entries()){
+  for(let i=0;i<schedule.blocks.length;i++){
+    const block=schedule.blocks[i];
     const start=parseTime(block.start),end=parseTime(block.end,true);
     if(!block.title.trim()) return `${i+1}番目の予定名を入力してください。`;
     if(start===null||end===null||start===end) return `${i+1}番目の時刻を確認してください（開始と終了は別の時刻にしてください）。`;

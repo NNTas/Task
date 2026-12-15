@@ -263,3 +263,5 @@
 .ds-schedule-compact .ds-schedule-legend{max-height:none}
 .ds-schedule-compact .ds-schedule-details h3{font-size:16px}
 @media(max-width:850px){.ds-schedule-editor{grid-template-columns:1fr}.ds-schedule-clock{grid-template-columns:1fr}.ds-schedule-dial{max-width:400px}}
+
+.ds-shell [hidden]{display:none!important}

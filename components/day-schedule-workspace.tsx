@@ -77,7 +77,7 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
             <label className="ds-schedule-label">スケジュール名<Input value={draft.name} onChange={e=>change({name:e.target.value})} maxLength={100}/></label>
             <div><div className="ds-section-heading">適用曜日</div><div className="ds-weekdays">{WEEKDAYS.map((day,i)=><button key={day} type="button" aria-pressed={draft.weekdays.includes(i)} onClick={()=>change({weekdays:draft.weekdays.includes(i)?draft.weekdays.filter(d=>d!==i):[...draft.weekdays,i]})}>{day}</button>)}</div><p className="ds-schedule-sub">曜日を選択しない場合、他の条件が一致しない日に適用します。</p></div>
             <div className="ds-section-heading">時間帯と予定</div>
-            <p className="ds-schedule-sub">終了時刻が開始より早い場合は翌日にまたがります。24:00は一日の終わりです。</p>
+            <p className="ds-schedule-sub">終了時刻が開始より早い場合は、同じ24時間表の0時前後に分割します。24:00は一日の終わりです。</p>
             <div className="ds-schedule-blocks">{draft.blocks.map((block,i)=><div className="ds-schedule-block" key={block.id}>
               <span className="ds-schedule-index">{i+1}</span><Input aria-label="予定名" placeholder="予定名" value={block.title} maxLength={100} onChange={e=>updateBlock(block.id,{title:e.target.value})}/>
               <label>開始<input type="time" value={block.start} onChange={e=>updateBlock(block.id,{start:e.target.value})}/></label>

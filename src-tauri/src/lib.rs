@@ -91,11 +91,18 @@ fn apply_schedule_opacity(window: &WebviewWindow, percent: u8) -> Result<(), Str
     // The HWND belongs to our own schedule window; no external windows are touched.
     unsafe {
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        if percent == 100 && style & WS_EX_LAYERED == 0 {
+            return Ok(());
+        }
         if style & WS_EX_LAYERED == 0 {
             SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
         }
         if SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA) == 0 {
-            return Err(std::io::Error::last_os_error().to_string());
+            let error = std::io::Error::last_os_error().to_string();
+            // Revert layering after a failed opacity change.
+            let current = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            SetWindowLongW(hwnd, GWL_EXSTYLE, current & !WS_EX_LAYERED);
+            return Err(error);
         }
         if percent == 100 {
             let current = GetWindowLongW(hwnd, GWL_EXSTYLE);
