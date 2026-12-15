@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { Layers, LayoutDashboard, CalendarDays, Settings2, Clock3, Plus, ListTodo, Repeat2, Timer, X, Shield, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -357,9 +358,9 @@ export default function Home() {
       const totalSeconds = taskIsRunning ? taskRemaining : freeRemaining;
       const m = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
       const s = (totalSeconds % 60).toString().padStart(2, "0");
-      document.title = `${m}:${s} - 俺のTodoアプリ`;
+      document.title = `${m}:${s} - DayStack`;
     } else {
-      document.title = "俺の究極Todo";
+      document.title = "DayStack";
     }
   }, [taskRemaining, freeRemaining, taskIsRunning, freeIsRunning]);
 
@@ -565,12 +566,6 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
-  const getClockClass = () => {
-    if (clockSize === "small") return "text-2xl px-4 py-2";
-    if (clockSize === "medium") return "text-3xl px-6 py-3";
-    if (clockSize === "large") return "text-5xl px-8 py-4";
-    return "hidden";
-  };
 
   const getDateColor = (dateStr: string) => {
     const dayTasks = todos.filter(t => !t.isDaily && t.dueDate === dateStr && t.color);
@@ -618,11 +613,14 @@ export default function Home() {
     setTodos(prevTodos => prevTodos.map(t => t.id === todo.id ? { ...t, completed: true, completedCount: (t.completedCount || 0) + 1 } : t));
   };
 
+  const dailyDone = dailyTodos.filter(todo => todo.completed).length;
+  const dailyPercent = dailyTodos.length ? Math.round(dailyDone / dailyTodos.length * 100) : 0;
+
   return (
-    <>
+    <div className="ds-shell">
       {/* サボり監視モードの常駐バー */}
       {monitoringRequired && (
-        <div className="fixed bottom-0 left-0 right-0 bg-red-700 text-white text-center px-3 py-3 z-[60] shadow-lg">
+        <div className="ds-monitor fixed bottom-0 left-0 right-0 z-[60] text-white text-center px-3 py-3">
           <p className="text-lg font-bold">サボり監視中！ 残りタスク: {todos.filter(t => t.isDaily && !t.completed).length}個</p>
           <p className="text-sm" role="status">
             {isFullscreen ? "全画面表示中" : fullscreenError || "全画面表示が解除されています。監視モードは継続中です。"}
@@ -646,8 +644,8 @@ export default function Home() {
 
       {/* パスワード設定ダイアログ（モード開始時） */}
       {showPasswordPrompt && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[10000]">
-          <div className="bg-white dark:bg-gray-800 p-10 rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
+          <div className="ds-dialog p-6 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-6 text-center">サボり監視モード開始</h3>
             <p className="mb-4 text-center">解除用パスワードを設定してください（4文字以上）</p>
             <Input
@@ -672,8 +670,8 @@ export default function Home() {
 
       {/* モード解除ダイアログ */}
       {showStopPrompt && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[10000]">
-          <div className="bg-white dark:bg-gray-800 p-10 rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
+          <div className="ds-dialog p-6 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-6 text-center">モード解除</h3>
             <p className="mb-4 text-center">パスワードを入力してください</p>
             <Input
@@ -698,8 +696,8 @@ export default function Home() {
 
       {/* パスワード変更ダイアログ */}
       {showChangePasswordPrompt && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[10000]">
-          <div className="bg-white dark:bg-gray-800 p-10 rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
+          <div className="ds-dialog p-6 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-6 text-center">パスワード変更</h3>
             <p className="mb-4 text-center">元のパスワードと新しいパスワードを入力してください</p>
             <Input
@@ -731,8 +729,8 @@ export default function Home() {
 
       {/* デイリータスク調整ダイアログ */}
       {showDailyAdjustPanel && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[10000]">
-          <div className="bg-white dark:bg-gray-800 p-10 rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
+          <div className="ds-dialog p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto">
             <h3 className="text-2xl font-bold mb-6 text-center">デイリータスク調整</h3>
             <div className="space-y-4 mb-6">
               {adjustDailyTodos.map((todo, index) => (
@@ -822,8 +820,8 @@ export default function Home() {
 
       {/* 削除パスワードダイアログ */}
       {showDeletePasswordPrompt && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[10000]">
-          <div className="bg-white dark:bg-gray-800 p-10 rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[10000] p-4">
+          <div className="ds-dialog p-6 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-6 text-center">タスク削除</h3>
             <p className="mb-4 text-center">パスワードを入力してください</p>
             <Input
@@ -850,26 +848,24 @@ export default function Home() {
         <div className="fixed inset-0 bg-black/50 z-20" onClick={closeAllPanels} />
       )}
 
-      <button onClick={() => setSidebarOpen(!sidebarOpen)} className="fixed top-5 left-5 text-4xl z-50 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-4 shadow-2xl hover:shadow-xl transition-all">
-        ≡
-      </button>
-
-  <div className="fixed top-5 right-5 z-50 flex items-start gap-4">
-        <button onClick={() => setShowClockMenu(!showClockMenu)} className="text-4xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-4 shadow-2xl hover:shadow-xl transition-all">
-          🕒
-        </button>
-
-        {currentTime && clockSize !== "none" && (
-          <div
-            className={`bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl shadow-2xl font-mono text-gray-800 dark:text-gray-200 ${getClockClass()}`}
-            style={{ opacity: clockOpacity / 100 }}
-          >
-            {currentTime.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+      <header className="ds-header">
+        <div className="ds-header-inner">
+          <div className="ds-brand"><span className="ds-logo"><Layers size={23} strokeWidth={2.4} /></span><span>DayStack<small>DAILY WORKSPACE</small></span></div>
+          <nav className="ds-nav" aria-label="メインメニュー">
+            <button type="button" aria-current={activeTab === "tasks" ? "page" : undefined} onClick={() => { setActiveTab("tasks"); closeAllPanels(); }}><LayoutDashboard size={17} /> <span>タスク</span></button>
+            <button type="button" aria-current={activeTab === "calendar" ? "page" : undefined} onClick={() => { setActiveTab("calendar"); closeAllPanels(); }}><CalendarDays size={17} /> <span>カレンダー</span></button>
+          </nav>
+          <div className="ds-header-actions">
+            {currentTime && clockSize !== "none" && <span className={`ds-clock ds-clock-${clockSize}`} style={{ opacity: clockOpacity / 100 }}>{currentTime.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
+            <button type="button" className="ds-icon-button" aria-label="時計の設定" title="時計の設定" aria-expanded={showClockMenu} onClick={() => { setSidebarOpen(false); setShowClockMenu(!showClockMenu); }}><Clock3 size={19} /></button>
+            <button type="button" className="ds-icon-button" aria-label="設定" title="設定" aria-expanded={sidebarOpen} onClick={() => { setShowClockMenu(false); setSidebarOpen(!sidebarOpen); }}><Settings2 size={19} /></button>
           </div>
-        )}
+        </div>
+      </header>
 
+      <div className="fixed top-[76px] right-5 z-50">
         {showClockMenu && (
-          <div className="absolute top-20 right-0 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl shadow-2xl py-4 px-6 w-64 z-30">
+          <div className="ds-popover w-64">
             <div className="mb-6">
               <p className="text-lg font-medium mb-3">サイズ</p>
               {["なし", "小", "中", "大"].map(size => (
@@ -889,10 +885,10 @@ export default function Home() {
         )}
       </div>
 
-  <div className={`fixed left-0 top-0 h-full w-96 bg-gradient-to-b from-blue-50 to-white dark:from-gray-900 dark:to-gray-800 shadow-2xl z-40 transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
+  <div className={`ds-settings fixed right-0 top-0 h-full w-80 max-w-full z-[70] transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="p-8">
-          <button onClick={() => setSidebarOpen(false)} className="text-3xl mb-8 text-gray-600 dark:text-gray-400 hover:text-gray-900">×</button>
-          <h2 className="text-3xl font-bold mb-10 text-gray-800 dark:text-white">メニュー</h2>
+          <button onClick={() => setSidebarOpen(false)} className="ds-icon-button mb-5" aria-label="設定を閉じる"><X size={20} /></button>
+          <h2 className="text-2xl font-semibold mb-6">設定</h2>
           <div className="space-y-4">
             <button onClick={() => { setActiveTab("tasks"); setSidebarOpen(false); }} className={`w-full text-left text-xl py-4 px-6 rounded-xl transition-all ${activeTab === "tasks" ? "bg-blue-500 text-white shadow-lg" : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"}`}>
               タスク管理
@@ -925,10 +921,10 @@ export default function Home() {
 
   <div className={`transition-all duration-500 ${monitoringRequired ? "pb-40" : ""}`}>
         {activeTab === "calendar" && (
-          <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-20 px-8">
+          <div className="ds-content">
             <div className="max-w-5xl mx-auto">
-              <h1 className="text-5xl font-bold text-center mb-12 text-gray-800 dark:text-white">カレンダー</h1>
-              <Card className="p-10 bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-2xl">
+              <div className="ds-page-intro"><p className="ds-eyebrow">PLAN YOUR DAYS</p><h1>カレンダー</h1><p>期限を一覧で確認して、予定を組み立てる。</p></div>
+              <Card className="ds-panel ds-calendar p-5 sm:p-7">
                 <div className="flex justify-between items-center mb-8">
                   <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))} className="text-3xl p-3 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">‹</button>
                   <h2 className="text-3xl font-bold text-gray-800 dark:text-white">
@@ -936,10 +932,10 @@ export default function Home() {
                   </h2>
                   <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))} className="text-3xl p-3 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">›</button>
                 </div>
-                <div className="grid grid-cols-7 gap-4 text-center text-lg font-medium text-gray-600 dark:text-gray-400 mb-4">
+                <div className="grid grid-cols-7 gap-2 text-center text-lg font-medium text-gray-600 dark:text-gray-400 mb-4">
                   {["日", "月", "火", "水", "木", "金", "土"].map(d => <div key={d}>{d}</div>)}
                 </div>
-                <div className="grid grid-cols-7 gap-4">
+                <div className="grid grid-cols-7 gap-2">
                   {Array.from({ length: getFirstDayOfMonth(currentMonth) }, (_, i) => <div key={`empty-${i}`} />)}
                   {Array.from({ length: getDaysInMonth(currentMonth) }, (_, i) => {
                     const day = i + 1;
@@ -950,7 +946,7 @@ export default function Home() {
                       <button
                         key={day}
                         onClick={() => handleDateClick(dateStr)}
-                        className={`aspect-square rounded-2xl text-3xl font-bold transition-all flex items-center justify-center relative ${
+                        className={`min-h-[76px] sm:min-h-[90px] rounded-xl text-lg font-semibold transition-all flex items-center justify-center relative ${
                           cellColor ? colorClasses[cellColor] : isToday ? "bg-blue-200 dark:bg-blue-900" : "bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600"
                         } ${cellColor ? "text-white hover:opacity-80" : "text-gray-800 dark:text-white"}`}
                         style={cellColor && showTaskInputPanel && selectedCalendarDate === dateStr ? { backgroundColor: "#000" } : {}}
@@ -966,16 +962,22 @@ export default function Home() {
         )}
 
         {activeTab === "tasks" && (
-          <main className="max-w-7xl mx-auto p-8 pt-28 pb-20">
-            <h1 className="text-5xl font-bold mb-12 text-center text-gray-800 dark:text-white bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              俺の究極Todoアプリ
-            </h1>
+          <main className="ds-content">
+            <div className="ds-page-intro ds-dashboard-intro">
+              <div><p className="ds-eyebrow">YOUR DAILY OVERVIEW</p><h1>今日のタスク</h1><p>{currentTime ? currentTime.toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric", weekday: "long" }) : "今日も一つずつ、積み重ねよう。"}</p></div>
+              <span className={`ds-status ${isSabotageMode ? "ds-status-active" : ""}`}><Shield size={15} /> {isSabotageMode ? "サボり監視中" : "監視モード OFF"}</span>
+            </div>
+            <div className="ds-stats">
+              <div className="ds-stat"><span className="ds-stat-icon"><ListTodo size={19} /></span><div><span>通常タスク</span><strong>{normalTodos.length}<small> 件</small></strong></div></div>
+              <div className="ds-stat"><span className="ds-stat-icon ds-stat-green"><Repeat2 size={19} /></span><div><span>デイリー残り</span><strong>{dailyTodos.length - dailyDone}<small> / {dailyTodos.length} 件</small></strong></div></div>
+              <div className="ds-stat ds-stat-progress"><span className="ds-stat-icon ds-stat-green"><CheckCircle2 size={19} /></span><div><span>今日の達成率</span><strong>{dailyPercent}<small>%</small></strong><div className="ds-progress" role="progressbar" aria-label="デイリータスク達成率" aria-valuenow={dailyPercent} aria-valuemin={0} aria-valuemax={100}><i style={{width: dailyPercent + "%"}} /></div></div></div>
+            </div>
 
-            <Card className="p-8 mb-12 bg-white/80 dark:bg-gray-800/80 backdrop-blur shadow-xl">
+            <Card className="ds-panel ds-composer"><div className="ds-section-heading"><Plus size={19} /><h2>タスクを追加</h2></div>
               <div className="flex flex-col gap-6">
-                <Input value={input} onChange={e => setInput(e.target.value)} placeholder="新しいタスクを入力..." onKeyDown={e => e.key === "Enter" && addTodo()} className="text-xl h-14" />
+                <Input value={input} onChange={e => setInput(e.target.value)} placeholder="新しいタスクを入力..." onKeyDown={e => e.key === "Enter" && addTodo()} className="text-base h-11" />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
+                <div className="ds-fields">
                   <div className="flex items-center gap-4">
                     <label className="text-lg font-medium">種類：</label>
                     <select value={isDaily ? "daily" : "normal"} onChange={e => setIsDaily(e.target.value === "daily")} className="px-5 py-3 border rounded-xl text-lg bg-gray-50 dark:bg-gray-700">
@@ -1024,7 +1026,7 @@ export default function Home() {
                     </div>
                   )}
 
-                  <Button onClick={addTodo} size="lg" className="text-xl py-7">
+                  <Button onClick={addTodo} size="lg" className="ds-primary h-11 text-sm">
                     タスク追加
                   </Button>
                 </div>
@@ -1032,7 +1034,7 @@ export default function Home() {
             </Card>
 
             {taskIsRunning && activeTodoId && (
-              <Card className="p-10 mb-12 bg-gradient-to-r from-green-400 to-blue-500 text-white shadow-2xl">
+              <Card className="ds-active-timer">
                 <div className="text-center">
                   <p className="text-2xl font-medium mb-6">
                     タスク「{todos.find(t => t.id === activeTodoId)?.text}」作業中
@@ -1045,10 +1047,10 @@ export default function Home() {
               </Card>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
+            <div className="ds-task-grid">
               <div>
-                <div className="flex items-center justify-between mb-8">
-                  <h2 className="text-3xl font-bold text-gray-800 dark:text-white">通常タスク</h2>
+                <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                  <h2 className="ds-list-title"><ListTodo size={20} />通常タスク <small>{normalTodos.length}</small></h2>
                   <select value={normalSort} onChange={e => setNormalSort(e.target.value as SortType)} className="px-4 py-2 border rounded-lg bg-gray-50 dark:bg-gray-700">
                     <option value="added">追加順</option>
                     <option value="color">色順</option>
@@ -1056,7 +1058,7 @@ export default function Home() {
                     <option value="custom">カスタム（現在無効）</option>
                   </select>
                 </div>
-                <div className="space-y-6">
+                <div className="space-y-3">
                   {normalTodos.map(todo => (
                     <TaskCard
                       key={todo.id}
@@ -1070,18 +1072,18 @@ export default function Home() {
                       completeTodo={completeTodo}
                     />
                   ))}
-                  {normalTodos.length === 0 && <Card className="p-12 text-center text-gray-500">通常タスクはありません</Card>}
+                  {normalTodos.length === 0 && <Card className="ds-empty">通常タスクはありません</Card>}
                 </div>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-8">
-                  <h2 className="text-3xl font-bold text-gray-800 dark:text-white">デイリータスク</h2>
+                <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                  <h2 className="ds-list-title"><Repeat2 size={20} />デイリータスク <small>{dailyDone}/{dailyTodos.length}</small></h2>
                   <Button onClick={startDailyAdjust} variant="outline" className="text-xl">
                     調整
                   </Button>
                 </div>
-                <div className="space-y-6">
+                <div className="space-y-3">
                   {dailyTodos.map(todo => (
                     <TaskCard
                       key={todo.id}
@@ -1104,15 +1106,15 @@ export default function Home() {
                       completeTodo={completeTodo}
                     />
                   ))}
-                  {dailyTodos.length === 0 && <Card className="p-12 text-center text-gray-500">デイリータスクはありません</Card>}
+                  {dailyTodos.length === 0 && <Card className="ds-empty">デイリータスクはありません</Card>}
                 </div>
               </div>
             </div>
 
-            <Card className="p-12 bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-2xl">
-              <h2 className="text-4xl font-bold text-center mb-10">フリータイマー</h2>
-              <div className="text-center text-8xl font-bold font-mono mb-10">{formatTime(freeRemaining)}</div>
-              <p className="text-2xl text-center mb-8">{freeIsPomodoro ? "🍅 ポモドーロモード" : "通常タイマー"}</p>
+            <Card className="ds-free-timer">
+              <h2 className="ds-timer-title"><Timer size={20} /> フリータイマー</h2>
+              <div className="ds-timer-digits">{formatTime(freeRemaining)}</div>
+              <p className="text-sm text-center mb-3 opacity-85">{freeIsPomodoro ? "🍅 ポモドーロモード" : "通常タイマー"}</p>
 
               <div className="flex justify-center items-center gap-4 mb-8">
                 <Input
@@ -1136,20 +1138,20 @@ export default function Home() {
                 />
               </div>
 
-              <div className="flex justify-center gap-6 flex-wrap">
+              <div className="flex justify-center gap-2 flex-wrap">
                 {!freeIsRunning && (
-                  <Button onClick={startFreeTimer} size="lg" className="text-2xl px-10 py-8">
+                  <Button onClick={startFreeTimer} size="lg" className="text-sm px-5 py-5">
                     スタート
                   </Button>
                 )}
-                <Button onClick={() => setFreeIsRunning(!freeIsRunning)} size="lg" variant="secondary" className="text-2xl px-10 py-8 text-black">
+                <Button onClick={() => setFreeIsRunning(!freeIsRunning)} size="lg" variant="secondary" className="text-sm px-5 py-5 text-black">
                   {freeIsRunning ? "ポーズ" : "再開"}
                 </Button>
-                <Button onClick={() => { setFreeIsRunning(false); setFreeRemaining(freeIsPomodoro ? 25*60 : 0); }} size="lg" variant="outline" className="text-2xl px-10 py-8 text-black border-2 border-white">
+                <Button onClick={() => { setFreeIsRunning(false); setFreeRemaining(freeIsPomodoro ? 25*60 : 0); }} size="lg" variant="outline" className="text-sm px-5 py-5 text-black border-2 border-white">
                   リセット
                 </Button>
                 {!freeIsRunning && (
-                  <Button onClick={() => setFreeIsPomodoro(!freeIsPomodoro)} size="lg" variant="outline" className="text-2xl px-10 py-8 text-black border-2 border-white">
+                  <Button onClick={() => setFreeIsPomodoro(!freeIsPomodoro)} size="lg" variant="outline" className="text-sm px-5 py-5 text-black border-2 border-white">
                     {freeIsPomodoro ? "通常モード" : "ポモドーロ"}
                   </Button>
                 )}
@@ -1159,7 +1161,7 @@ export default function Home() {
         )}
       </div>
 
-  <div className={`fixed right-0 top-0 h-full w-96 bg-white dark:bg-gray-800 shadow-2xl z-30 transition-transform duration-500 ${showTaskInputPanel ? "translate-x-0" : "translate-x-full"}`}>
+  <div className={`ds-settings fixed right-0 top-0 h-full w-96 max-w-full z-[65] transition-transform duration-300 ${showTaskInputPanel ? "translate-x-0" : "translate-x-full"}`}>
         <div className="p-10 flex flex-col h-full">
           <h2 className="text-3xl font-bold mb-8">タスク追加 ({selectedCalendarDate})</h2>
 
@@ -1214,8 +1216,8 @@ export default function Home() {
       </div>
 
       {deleteConfirmTodo && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-10 max-w-md mx-4">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[90] p-4">
+          <div className="ds-dialog p-6 max-w-md mx-4">
             <h3 className="text-2xl font-bold mb-6 text-center">
               {deleteConfirmTodo.isDaily
                 ? `デイリータスク「${deleteConfirmTodo.text}」を消去します。本当にいいのかな？かな？？`
@@ -1234,8 +1236,8 @@ export default function Home() {
       )}
 
       {overdueAlert.length > 0 && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-10 max-w-lg mx-4 max-h-screen overflow-y-auto">
+        <div className="ds-modal fixed inset-0 flex items-center justify-center z-[90] p-4">
+          <div className="ds-dialog p-6 max-w-lg mx-4 max-h-screen overflow-y-auto">
             <h3 className="text-3xl font-bold mb-8 text-center text-red-600">期限超過警告</h3>
             <div className="space-y-6 mb-8">
               {overdueAlert.map(todo => (
@@ -1263,6 +1265,6 @@ export default function Home() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-# 俺の究極Todoアプリ
+# DayStack
 
 Windows向け開発版（Next.js Pages Router + Tauri 2）。開発の正本は `local-tauri` ブランチです。
 

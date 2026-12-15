@@ -1,9 +1,9 @@
 {
-  "short_name": "俺のTodo",
-  "name": "俺の究極Todoアプリ",
+  "short_name": "DayStack",
+  "name": "DayStack",
   "icons": [
     {
-      "src": "icon-192.png", 
+      "src": "icon-192.png",
       "type": "image/png",
       "sizes": "192x192",
       "purpose": "any maskable"
@@ -17,7 +17,7 @@
   ],
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#3b82f6",
-  "background_color": "#ffffff",
+  "theme_color": "#174e4a",
+  "background_color": "#f3f6f7",
   "orientation": "portrait"
 }

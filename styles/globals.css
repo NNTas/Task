@@ -123,3 +123,74 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* DayStack workspace — presentation only */
+.ds-shell {
+  --ds-bg: #f3f6f7; --ds-surface: #fff; --ds-text: #1e303d; --ds-muted: #607482; --ds-border: #dce5e8; --ds-accent: #16776e; --ds-tint: #e5f3f0;
+  --background: var(--ds-bg); --foreground: var(--ds-text); --card: var(--ds-surface); --card-foreground: var(--ds-text); --primary: var(--ds-accent); --primary-foreground: #fff; --border: var(--ds-border); --input: var(--ds-border);
+  min-height:100vh; background:var(--ds-bg); color:var(--ds-text); font-family: "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
+}
+.dark .ds-shell { --ds-bg:#111b23; --ds-surface:#1b2832; --ds-text:#e6eef2; --ds-muted:#a3b4bf; --ds-border:#354752; --ds-accent:#168579; --ds-tint:#213d3b; }
+.ds-header {position:sticky;top:0;z-index:45;background:var(--ds-surface);border-bottom:1px solid var(--ds-border)}
+.ds-header-inner {max-width:1360px;margin:auto;min-height:70px;padding:10px 26px;display:flex;gap:24px;align-items:center;justify-content:space-between}
+.ds-brand {display:flex;gap:10px;align-items:center;line-height:1.15;font-weight:750;font-size:21px;letter-spacing:-.6px;white-space:nowrap}
+.ds-brand small {display:block;font-size:9px;letter-spacing:1.2px;color:var(--ds-muted);font-weight:650;margin-top:4px}
+.ds-logo {background:#174e4a;color:#fff;display:grid;place-items:center;width:40px;height:40px;border-radius:11px;flex-shrink:0}
+.ds-nav,.ds-header-actions {display:flex;align-items:center;gap:6px}
+.ds-nav button {display:flex;align-items:center;gap:7px;padding:10px 14px;border-radius:9px;color:var(--ds-muted);font-size:14px;font-weight:600;white-space:nowrap}
+.ds-nav button[aria-current="page"] {background:var(--ds-tint);color:var(--ds-text)}
+.ds-icon-button {display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--ds-border);border-radius:10px;color:var(--ds-muted);background:var(--ds-surface);flex-shrink:0}
+.ds-nav button:hover,.ds-icon-button:hover {background:var(--ds-tint);color:var(--ds-text)}
+.ds-clock {font-variant-numeric:tabular-nums;font-weight:600;margin-right:6px;white-space:nowrap}
+.ds-clock-small{font-size:13px}.ds-clock-medium{font-size:18px}.ds-clock-large{font-size:25px}
+.ds-content {max-width:1320px;margin:0 auto;padding:32px 28px 48px}
+.ds-page-intro {margin-bottom:22px}
+.ds-page-intro h1{font-size:clamp(24px,3vw,34px);font-weight:740;letter-spacing:-.7px;line-height:1.35;margin:5px 0 6px}
+.ds-page-intro p{font-size:13px;color:var(--ds-muted)}
+.ds-page-intro .ds-eyebrow{font-size:10px;letter-spacing:1.7px;font-weight:700;color:var(--ds-muted)}
+.ds-dashboard-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ds-status{display:flex;align-items:center;gap:6px;border:1px solid var(--ds-border);padding:7px 10px;border-radius:8px;background:var(--ds-surface);color:var(--ds-muted);font-size:12px}
+.ds-status-active{background:#fff0e7;color:#993e26;border-color:#eac8b7}
+.ds-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.ds-stat{min-width:0;background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:13px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.ds-stat-icon{background:#e9eff6;color:#3b6184;border-radius:9px;padding:9px;flex-shrink:0}
+.ds-stat-green{background:#e0f1ec;color:#166e60}
+.ds-stat>div{flex:1;min-width:0}
+.ds-stat>div>span{display:block;color:var(--ds-muted);font-size:12px;font-weight:550}
+.ds-stat strong{display:block;font-size:27px;line-height:1.3;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.ds-stat strong small{font-size:12px;color:var(--ds-muted);font-weight:500;letter-spacing:0}
+.ds-progress{background:var(--ds-border);height:5px;border-radius:9px;overflow:hidden;margin-top:7px}
+.ds-progress i{display:block;height:100%;background:#1c8877;border-radius:9px;transition:width .3s}
+.ds-panel,.ds-task-card,.ds-empty{background:var(--ds-surface);border-color:var(--ds-border);color:var(--ds-text);border-radius:13px;box-shadow:0 2px 8px #172c3910}
+.ds-composer{padding:18px;gap:14px;margin-bottom:24px}
+.ds-section-heading,.ds-list-title{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:650}
+.ds-list-title small{font-size:11px;color:var(--ds-muted);border:1px solid var(--ds-border);border-radius:6px;padding:2px 6px}
+.ds-fields{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.ds-fields>div{flex-wrap:wrap;gap:8px}
+.ds-fields label{font-size:13px;white-space:nowrap}
+.ds-fields input,.ds-fields select,.ds-task-grid select{font-size:13px;min-height:38px;padding:8px 11px;border:1px solid var(--ds-border);border-radius:8px;background:var(--ds-surface);color:var(--ds-text);max-width:100%}
+.ds-fields>button{margin-left:auto}
+.ds-primary{background:#16776e;color:#fff}
+.ds-task-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:0 0 24px}
+.ds-task-grid>div{min-width:0}
+.ds-task-card{padding:13px;gap:0;min-height:64px}
+.ds-task-card .ds-delete{color:var(--ds-muted)}
+.ds-task-card .ds-delete:hover{color:#b42330;background:#fce9e9}
+.ds-empty{padding:26px;text-align:center;color:var(--ds-muted);border-style:dashed;box-shadow:none;font-size:13px}
+.ds-free-timer,.ds-active-timer{background:#183c48;color:#fff;border:0;border-radius:16px;padding:20px;gap:12px;box-shadow:0 4px 12px #152d3820}
+.ds-active-timer{margin-bottom:18px;background:#17655e}
+.ds-timer-title{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600}
+.ds-timer-digits{font-size:clamp(48px,7vw,76px);font-weight:650;text-align:center;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+.ds-free-timer input{background:#fff;color:#172c39}
+.ds-free-timer button{white-space:nowrap}
+.ds-popover,.ds-settings,.ds-dialog{background:var(--ds-surface);color:var(--ds-text);border:1px solid var(--ds-border);box-shadow:0 16px 45px #0c243b25}
+.ds-popover{border-radius:12px;padding:16px}
+.ds-settings{overflow-y:auto}
+.ds-dialog{border-radius:15px;max-height:90vh;overflow-y:auto}
+.ds-modal{background:rgba(14,27,38,.55);backdrop-filter:blur(3px)}
+.ds-calendar{gap:15px}
+.ds-calendar>div:first-child h2{font-size:22px}
+.ds-monitor{background:#8e342d;box-shadow:0 -4px 16px #2d10122b}
+.ds-shell button:focus-visible,.ds-shell select:focus-visible{outline:2px solid #38aa9a;outline-offset:2px}
+@media(max-width:850px){.ds-header-inner{padding:10px 14px;gap:8px}.ds-nav button{padding:8px;gap:4px}.ds-brand small{display:none}.ds-content{padding:24px 16px 40px}.ds-stat{padding:12px;gap:8px}.ds-stat-icon{padding:6px}.ds-stat strong{font-size:23px}.ds-clock-large{font-size:19px}}
+@media(max-width:620px){.ds-header-inner{flex-wrap:wrap}.ds-brand{font-size:18px}.ds-logo{width:34px;height:34px}.ds-header-actions{margin-left:auto}.ds-nav{order:3;flex:1 1 100%;justify-content:center}.ds-task-grid{grid-template-columns:1fr}.ds-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-stat-progress{grid-column:1/-1}.ds-fields>button{margin-left:0}.ds-content{padding:20px 12px 36px}}

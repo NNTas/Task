@@ -1,3 +1,4 @@
+import { Clock3, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
@@ -25,13 +26,13 @@ export default function TaskCard({
   completeTodo,
 }: TaskCardProps) {
   const colorClasses = {
-    red: "border-l-8 border-red-500",
-    orange: "border-l-8 border-orange-500",
-    yellow: "border-l-8 border-yellow-500",
-    green: "border-l-8 border-green-500",
-    blue: "border-l-8 border-blue-500",
-    indigo: "border-l-8 border-indigo-500",
-    purple: "border-l-8 border-purple-500",
+    red: "border-l-4 border-red-500",
+    orange: "border-l-4 border-orange-500",
+    yellow: "border-l-4 border-yellow-500",
+    green: "border-l-4 border-green-500",
+    blue: "border-l-4 border-blue-500",
+    indigo: "border-l-4 border-indigo-500",
+    purple: "border-l-4 border-purple-500",
   };
 
   const cardColorClass = todo.color ? colorClasses[todo.color] : "";
@@ -43,31 +44,31 @@ export default function TaskCard({
   return (
     <div className="relative">
       <Card
-        className={`p-8 transition-all ${isActive ? "ring-4 ring-blue-500 shadow-2xl scale-105" : "shadow-lg hover:shadow-xl"} ${cardColorClass}`}
+        className={`ds-task-card transition-colors ${isActive ? "ring-2 ring-teal-500" : ""} ${cardColorClass}`}
       >
-        <div className="flex items-center gap-6 flex-wrap">
-          {isUrgent && <span className="text-6xl text-red-600 font-bold animate-pulse">！</span>}
+        <div className="flex items-center gap-3 flex-wrap">
+          {isUrgent && <span className="text-xl text-red-600 font-bold animate-pulse">！</span>}
           {todo.isDaily && (
             <Checkbox
               checked={todo.completed}
               onCheckedChange={(checked) => onToggle(checked === true)}
               disabled={isSabotageMode && !todo.completed && todo.timerMinutes !== undefined}
-              className="h-8 w-8"
+              className="h-5 w-5"
             />
           )}
-          <div className="flex-1">
-            <span className={`text-2xl ${todo.completed ? "line-through text-gray-500" : "text-gray-800 dark:text-white"}`}>
+          <div className="flex-1 min-w-[100px]">
+            <span className={`text-base font-medium break-words ${todo.completed ? "line-through text-gray-500" : "text-gray-800 dark:text-white"}`}>
               {todo.text}
             </span>
-            {todo.dueDate && <span className={`block text-lg mt-2 ${dueColorClass}`}>期限: {todo.dueDate}</span>}
+            {todo.dueDate && <span className={`block text-xs mt-1 ${dueColorClass}`}>期限: {todo.dueDate}</span>}
             {todo.isDaily && todo.timerMinutes !== undefined && (
-              <span className="block text-lg text-green-600">
-                タイマー: {todo.timerMinutes || 0}分 {todo.timerSeconds || 0}秒
+              <span className="flex items-center gap-1 text-xs mt-1 text-teal-700 dark:text-teal-300">
+                <Clock3 size={13} /> {todo.timerMinutes || 0}分 {todo.timerSeconds || 0}秒
               </span>
             )}
           </div>
           {todo.isDaily && !todo.completed && (
-            <Button size="lg" variant={isActive ? "secondary" : "default"} onClick={() => todo.timerMinutes !== undefined ? onStart(todo) : completeTodo(todo)} className="text-xl px-8">
+            <Button size="lg" variant={isActive ? "secondary" : "default"} onClick={() => todo.timerMinutes !== undefined ? onStart(todo) : completeTodo(todo)} className="text-sm px-3 h-9">
               {todo.timerMinutes !== undefined ? (isActive ? "実行中" : "開始") : "完了"}
             </Button>
           )}
@@ -81,10 +82,11 @@ export default function TaskCard({
               }
               onDelete(todo);
             }}
-            className="text-2xl"
+            className="ds-delete"
+            aria-label={`${todo.text}を削除`}
             disabled={isSabotageMode && todo.isDaily}
           >
-            ×
+            <X size={17} />
           </Button>
         </div>
       </Card>

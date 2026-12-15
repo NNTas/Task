@@ -1,5 +1,5 @@
 {
-  "productName": "俺の究極Todoアプリ",
+  "productName": "DayStack",
   "version": "0.1.0",
   "identifier": "com.kecchan.mytodoapp",
   "build": {
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "俺の究極Todoアプリ",
+        "title": "DayStack",
         "width": 1200,
         "height": 800,
         "decorations": true,
