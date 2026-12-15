@@ -85,23 +85,18 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
     </main>
   );
   return (
-    <main className="ds-content">
+    <main className="ds-schedule-settings-layout" style={{"--ds-preview-top":(toolbarHeight+12)+"px"} as CSSProperties}>
+      <div className="ds-schedule-settings-fields">
+
       <div className="ds-page-intro"><p className="ds-eyebrow">SCHEDULE BUILDER</p><h1>スケジュール設定</h1><p>予定を時間帯ごとに設定し、曜日条件とともに保存します。</p></div>
       {error&&<p className="ds-timer-error" role="alert">{error}</p>}
-      <Card className="ds-panel ds-schedule-panel mb-4">
+      <Card className="ds-panel ds-schedule-panel">
         <h2 className="ds-section-heading">自動処理の共通設定</h2>
         <label className="flex items-center gap-2"><input type="checkbox" checked={store.automationEnabled!==false} disabled={!ready} onChange={e=>save({...store,automationEnabled:e.target.checked})}/> スケジュールの自動処理を有効化</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={store.sleepEnabled===true} disabled={!ready} onChange={e=>{if(!e.target.checked||window.confirm("睡眠の予定で、警告と猶予時間の後にPCをスリープさせます。作業を保存し、必要ならキャンセルしてください。有効にしますか？"))save({...store,sleepEnabled:e.target.checked});}}/> 強制睡眠を有効化（初期状態OFF）</label>
         <p className="ds-schedule-sub">{accessStatus}</p>
       </Card>
-      <div className="ds-schedule-editor ds-schedule-editor-preview" style={{"--ds-preview-top":(toolbarHeight+12)+"px"} as CSSProperties}>
-        <Card className="ds-panel ds-schedule-preview">
-          <div className="ds-section-heading">プレビュー</div>
-          <p className="ds-schedule-sub">{draft?"編集中の内容をリアルタイム表示":"スケジュールを選択するとここに表示されます。"}</p>
-          {previewIssue&&<p className="ds-preview-note" role="status">{previewIssue}（プレビューは参考表示）</p>}
-          <ScheduleClock schedule={preview} compact/>
-        </Card>
-        <div className="ds-schedule-edit-fields">
+
         <Card className="ds-panel ds-schedule-library">
           <div className="ds-section-heading">保存済みスケジュール</div>
           <Button onClick={add} disabled={!ready}><Plus size={16}/>新規作成</Button>
@@ -148,8 +143,16 @@ export default function DayScheduleWorkspace({mode,store,ready,error,save,open,o
             {message&&<p role="status" className="ds-schedule-message">{message}</p>}
           </>}
         </Card>
-        </div>
+
       </div>
+      <aside className="ds-schedule-preview-column" aria-label="編集中のスケジュールプレビュー">
+        <Card className="ds-panel ds-schedule-preview-card">
+          <h2 className="ds-section-heading">プレビュー</h2>
+          <p className="ds-schedule-sub">{draft?"編集中の内容をリアルタイム表示":"スケジュールを選択するとここに表示されます。"}</p>
+          {previewIssue&&<p className="ds-preview-note" role="status">{previewIssue}（プレビューは参考表示）</p>}
+          <ScheduleClock schedule={preview} compact/>
+        </Card>
+      </aside>
     </main>
   );
 }

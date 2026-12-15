@@ -235,7 +235,6 @@
 .ds-schedule-controls{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .ds-schedule-controls label,.ds-schedule-label{display:grid;gap:6px;font-size:13px;font-weight:600}
 .ds-schedule-controls select,.ds-schedule-block input[type=time]{border:1px solid var(--ds-border);border-radius:8px;padding:8px;background:var(--ds-surface);color:var(--ds-text)}
-.ds-schedule-editor{display:grid;grid-template-columns:minmax(240px, .75fr) minmax(0, 1.7fr);gap:16px;align-items:start}
 .ds-schedule-library-item{border:1px solid var(--ds-border);border-radius:9px;padding:9px;display:grid;gap:7px}
 .ds-schedule-library-item.is-selected{border-color:var(--ds-accent);background:var(--ds-tint)}
 .ds-schedule-library-name{text-align:left;min-width:0;overflow-wrap:anywhere}
@@ -262,7 +261,7 @@
 .ds-schedule-compact .ds-schedule-dial{max-width:min(100%,340px)}
 .ds-schedule-compact .ds-schedule-legend{max-height:none}
 .ds-schedule-compact .ds-schedule-details h3{font-size:16px}
-@media(max-width:850px){.ds-schedule-editor{grid-template-columns:1fr}.ds-schedule-clock{grid-template-columns:1fr}.ds-schedule-dial{max-width:400px}}
+@media(max-width:850px){.ds-schedule-clock{grid-template-columns:1fr}.ds-schedule-dial{max-width:400px}}
 
 .ds-shell [hidden]{display:none!important}
 
@@ -278,23 +277,51 @@
 
 .ds-cheat-banner,.ds-toolbar-nav .ds-cheat-active{background:#f7e9d5;color:#854d16}.ds-idle-settings{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #ffffff35;padding-top:10px;font-size:12px}.ds-idle-settings label{display:flex;align-items:center;gap:6px}.ds-idle-settings select{background:#fff;color:#183c48;border-radius:6px;padding:5px}.ds-idle-settings strong{color:#ffd1c8}
 
-/* Schedule editor: one persistent preview on the left; narrow windows put it last. */
-.ds-schedule-editor-preview{grid-template-columns:minmax(270px,.82fr) minmax(0,1.85fr);gap:18px;align-items:start}
-.ds-schedule-edit-fields{display:grid;gap:16px;min-width:0}
-.ds-schedule-preview{position:sticky;top:var(--ds-preview-top,124px);min-width:0;padding:16px;gap:10px;max-height:calc(100dvh - var(--ds-preview-top,124px) - 16px);overflow:auto;overscroll-behavior:contain}
-.ds-schedule-preview .ds-schedule-compact{gap:8px}
-.ds-schedule-preview .ds-schedule-dial{max-width:min(100%,310px)}
-.ds-schedule-preview .ds-schedule-legend{max-height:none}
+/* Settings-only layout: the preview owns the entire left column, including alongside the page heading. */
+.ds-schedule-settings-layout {
+  display:grid;
+  grid-template-areas:"preview fields";
+  grid-template-columns:minmax(230px, 300px) minmax(0, 1fr);
+  align-items:start;
+  gap:20px;
+  width:100%;
+  max-width:1680px;
+  box-sizing:border-box;
+  margin:0 auto;
+  padding:20px 20px 48px;
+}
+.ds-schedule-settings-fields {
+  grid-area:fields;
+  display:grid;
+  gap:16px;
+  min-width:0;
+}
+.ds-schedule-settings-fields>.ds-page-intro{margin-bottom:0}
+.ds-schedule-preview-column {
+  grid-area:preview;
+  position:sticky;
+  top:var(--ds-preview-top,124px);
+  align-self:start;
+  min-width:0;
+  max-height:calc(100dvh - var(--ds-preview-top,124px) - 12px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  border-radius:13px;
+}
+.ds-schedule-preview-card{padding:14px;gap:8px;min-width:0}
+.ds-schedule-preview-card .ds-schedule-compact{display:flex;flex-direction:column;gap:8px}
+.ds-schedule-preview-card .ds-schedule-dial{max-width:100%}
+.ds-schedule-preview-card .ds-schedule-legend{max-height:none}
 .ds-preview-note{font-size:12px;color:var(--ds-muted);border:1px solid var(--ds-border);border-radius:7px;padding:7px;overflow-wrap:anywhere}
-.ds-schedule-edit-fields .ds-schedule-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ds-schedule-edit-fields .ds-schedule-library>.ds-section-heading,.ds-schedule-edit-fields .ds-schedule-library>.ds-schedule-sub{grid-column:1/-1}
-.ds-schedule-edit-fields .ds-schedule-library>button{grid-column:1/-1;justify-self:start}
-@media(max-width:950px),(max-height:480px){
-  .ds-schedule-editor-preview{grid-template-columns:minmax(0,1fr)}
-  .ds-schedule-edit-fields{grid-row:1}
-  .ds-schedule-preview{position:static;max-height:none;overflow:visible;grid-row:2}
-  .ds-schedule-preview .ds-schedule-compact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.ds-schedule-settings-fields .ds-schedule-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ds-schedule-settings-fields .ds-schedule-library>.ds-section-heading,.ds-schedule-settings-fields .ds-schedule-library>.ds-schedule-sub{grid-column:1/-1}
+.ds-schedule-settings-fields .ds-schedule-library>button{grid-column:1/-1;justify-self:start}
+@media(max-width:780px),(max-height:400px){
+  .ds-schedule-settings-layout{grid-template-areas:"fields" "preview";grid-template-columns:minmax(0,1fr);padding:20px 12px 36px;gap:16px}
+  .ds-schedule-preview-column{position:static;max-height:none;overflow:visible}
+  .ds-schedule-preview-card .ds-schedule-compact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  .ds-schedule-preview-card .ds-schedule-dial{max-width:310px}
 }
 @media(max-width:570px){
-  .ds-schedule-preview .ds-schedule-compact,.ds-schedule-edit-fields .ds-schedule-library{grid-template-columns:minmax(0,1fr)}
+  .ds-schedule-preview-card .ds-schedule-compact,.ds-schedule-settings-fields .ds-schedule-library{grid-template-columns:minmax(0,1fr)}
 }
