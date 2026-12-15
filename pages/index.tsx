@@ -3,59 +3,15 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type Todo = {
-  id: string;
-  text: string;
-  completed: boolean;
-  isDaily: boolean;
-  lastResetDate?: string;
-  dueDate?: string;
-  timerMinutes?: number;
-  timerSeconds?: number;
-  color?: "red" | "orange" | "yellow" | "green" | "blue" | "indigo" | "purple";
-  completedCount: number;
-  order: number;
-};
-
-type SortType = "added" | "color" | "due" | "custom";
-
-type DesktopWindow = {
-  setFullscreen: (enabled: boolean) => Promise<void>;
-  isFullscreen: () => Promise<boolean>;
-  onCloseRequested: (handler: (event: { preventDefault: () => void }) => void) => Promise<() => void>;
-};
-
-function getDesktopWindow(): DesktopWindow | undefined {
-  if (typeof window === "undefined") return undefined;
-  return (window as Window & {
-    __TAURI__?: { window?: { getCurrentWindow: () => DesktopWindow } };
-  }).__TAURI__?.window?.getCurrentWindow();
-}
-
-const colorOrder: ("red" | "orange" | "yellow" | "green" | "blue" | "indigo" | "purple")[] = [
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "blue",
-  "indigo",
-  "purple",
-];
-
-interface TaskCardProps {
-  todo: Todo;
-  isActive: boolean;
-  onStart: (todo: Todo) => void;
-  onToggle: (checked: boolean) => void;
-  onDelete: (todo: Todo) => void;
-  urgentTodoIds: string[];
-  isSabotageMode: boolean;
-  completeTodo: (todo: Todo) => void;
-}
+import TaskCard from "@/components/task-card";
+import { getDesktopWindow } from "@/lib/desktop-window";
+import {
+  formatTime, getDaysInMonth, getFirstDayOfMonth, formatJapaneseDate, sortTodos,
+  type Todo, type SortType,
+} from "@/lib/todo-utils";
 
 export default function Home() {
   const [todos, setTodos] = useState<Todo[]>([]);
@@ -602,12 +558,6 @@ export default function Home() {
     }
   };
 
-  const formatTime = (s: number) => {
-    const m = Math.floor(s / 60).toString().padStart(2, "0");
-    const sec = (s % 60).toString().padStart(2, "0");
-    return `${m}:${sec}`;
-  };
-
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   useEffect(() => {
     setCurrentTime(new Date());
@@ -621,9 +571,6 @@ export default function Home() {
     if (clockSize === "large") return "text-5xl px-8 py-4";
     return "hidden";
   };
-
-  const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
 
   const getDateColor = (dateStr: string) => {
     const dayTasks = todos.filter(t => !t.isDaily && t.dueDate === dateStr && t.color);
@@ -654,44 +601,6 @@ export default function Home() {
     setSidebarOpen(false);
     setShowTaskInputPanel(false);
     setDeleteConfirmTodo(null);
-  };
-
-  const getDueDateColor = (dueDateStr: string | undefined) => {
-    if (!dueDateStr) return "text-gray-800";
-    const due = new Date(dueDateStr);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    due.setHours(0, 0, 0, 0);
-    const delta = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-    if (delta < 0) return "text-purple-600 font-bold";
-    if (delta <= 3) return "text-red-600 font-bold";
-    if (delta <= 7) return "text-orange-600 font-bold";
-    return "text-gray-800";
-  };
-
-  const formatJapaneseDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return `${d.getMonth() + 1}月${d.getDate()}日`;
-  };
-
-  const sortTodos = (todosList: Todo[], type: SortType) => {
-    const list = [...todosList];
-    if (type === "added") {
-      return list.reverse();
-    } else if (type === "color") {
-      return list.sort((a, b) => {
-        const aIndex = a.color ? colorOrder.indexOf(a.color) : -1;
-        const bIndex = b.color ? colorOrder.indexOf(b.color) : -1;
-        return aIndex - bIndex;
-      });
-    } else if (type === "due") {
-      return list.sort((a, b) => {
-        if (!a.dueDate) return 1;
-        if (!b.dueDate) return -1;
-        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
-      });
-    }
-    return list.reverse(); // customは追加順逆
   };
 
   const normalTodos = sortTodos(todos.filter(t => !t.isDaily), normalSort);
@@ -1356,95 +1265,4 @@ export default function Home() {
       )}
     </>
   );
-}
-
-function TaskCard({
-  todo,
-  isActive,
-  onStart,
-  onToggle,
-  onDelete,
-  urgentTodoIds,
-  isSabotageMode,
-  completeTodo,
-}: TaskCardProps) {
-  const colorClasses = {
-    red: "border-l-8 border-red-500",
-    orange: "border-l-8 border-orange-500",
-    yellow: "border-l-8 border-yellow-500",
-    green: "border-l-8 border-green-500",
-    blue: "border-l-8 border-blue-500",
-    indigo: "border-l-8 border-indigo-500",
-    purple: "border-l-8 border-purple-500",
-  };
-
-  const cardColorClass = todo.color ? colorClasses[todo.color] : "";
-
-  const dueColorClass = getDueDateColor(todo.dueDate);
-
-  const isUrgent = urgentTodoIds.includes(todo.id);
-
-  return (
-    <div className="relative">
-      <Card
-        className={`p-8 transition-all ${isActive ? "ring-4 ring-blue-500 shadow-2xl scale-105" : "shadow-lg hover:shadow-xl"} ${cardColorClass}`}
-      >
-        <div className="flex items-center gap-6 flex-wrap">
-          {isUrgent && <span className="text-6xl text-red-600 font-bold animate-pulse">！</span>}
-          {todo.isDaily && (
-            <Checkbox
-              checked={todo.completed}
-              onCheckedChange={(checked) => onToggle(checked === true)}
-              disabled={isSabotageMode && !todo.completed && todo.timerMinutes !== undefined}
-              className="h-8 w-8"
-            />
-          )}
-          <div className="flex-1">
-            <span className={`text-2xl ${todo.completed ? "line-through text-gray-500" : "text-gray-800 dark:text-white"}`}>
-              {todo.text}
-            </span>
-            {todo.dueDate && <span className={`block text-lg mt-2 ${dueColorClass}`}>期限: {todo.dueDate}</span>}
-            {todo.isDaily && todo.timerMinutes !== undefined && (
-              <span className="block text-lg text-green-600">
-                タイマー: {todo.timerMinutes || 0}分 {todo.timerSeconds || 0}秒
-              </span>
-            )}
-          </div>
-          {todo.isDaily && !todo.completed && (
-            <Button size="lg" variant={isActive ? "secondary" : "default"} onClick={() => todo.timerMinutes !== undefined ? onStart(todo) : completeTodo(todo)} className="text-xl px-8">
-              {todo.timerMinutes !== undefined ? (isActive ? "実行中" : "開始") : "完了"}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              if (isSabotageMode && todo.isDaily) {
-                alert("サボり監視中です！デイリータスクは削除できません！");
-                return;
-              }
-              onDelete(todo);
-            }}
-            className="text-2xl"
-            disabled={isSabotageMode && todo.isDaily}
-          >
-            ×
-          </Button>
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-function getDueDateColor(dueDateStr: string | undefined): string {
-  if (!dueDateStr) return "text-gray-800";
-  const due = new Date(dueDateStr);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-  const delta = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  if (delta < 0) return "text-purple-600 font-bold";
-  if (delta <= 3) return "text-red-600 font-bold";
-  if (delta <= 7) return "text-orange-600 font-bold";
-  return "text-gray-800";
 }
