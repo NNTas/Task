@@ -9,13 +9,15 @@ pub struct CheatWake(AtomicU64);
 fn now_ms()->u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
-fn show_main(app:&AppHandle){
-    app.state::<CheatWake>().0.store(0,Ordering::SeqCst);
+// Restoring from the taskbar or tray does not cancel the armed bedtime wake.
+fn show_main(app:&AppHandle,scheduled_return:bool){
     if let Some(main)=app.get_webview_window("main"){
         let _=main.show();
         let _=main.unminimize();
         let _=main.set_focus();
-        let _=main.emit("daystack-cheat-returned",());
+        if scheduled_return{
+            let _=main.emit("daystack-cheat-returned",());
+        }
     }
 }
 pub fn setup(app:&AppHandle)->tauri::Result<()>{
@@ -25,7 +27,7 @@ pub fn setup(app:&AppHandle)->tauri::Result<()>{
     let mut builder=TrayIconBuilder::with_id("daystack-tray")
         .menu(&menu).tooltip("DayStack")
         .on_menu_event(|app,event|match event.id.as_ref(){
-            "daystack-show"=>show_main(app),
+            "daystack-show"=>show_main(app,false),
             "daystack-quit"=>app.exit(0),
             _=>{}
         });
@@ -38,7 +40,7 @@ pub fn setup(app:&AppHandle)->tauri::Result<()>{
         if wake!=0&&now_ms()>=wake{
             if handle.state::<CheatWake>().0.compare_exchange(wake,0,Ordering::SeqCst,Ordering::SeqCst).is_ok(){
                 let app=handle.clone();
-                let _=handle.run_on_main_thread(move||show_main(&app));
+                let _=handle.run_on_main_thread(move||show_main(&app,true));
             }
         }
     });
@@ -51,13 +53,14 @@ pub async fn enter_cheat_background(window:WebviewWindow,wake_at:u64)->Result<()
     let now=now_ms();
     if wake_at<=now||wake_at>now+26*60*60*1000{return Err("Invalid wake time".into());}
     let app=window.app_handle();
-    if app.tray_by_id("daystack-tray").is_none(){return Err("Tray is unavailable".into());}
     window.set_fullscreen(false).map_err(|e|e.to_string())?;
     for label in ["free-timer","day-schedule"]{
         if let Some(child)=app.get_webview_window(label){child.close().map_err(|e|e.to_string())?;}
     }
     app.state::<CheatWake>().0.store(wake_at,Ordering::SeqCst);
-    if let Err(e)=window.hide(){
+    // Minimize the visible window instead of hiding it: Windows keeps its taskbar button.
+    // Explicitly retain taskbar presence before arming the background return.
+    if let Err(e)=window.set_skip_taskbar(false).and_then(|_|window.minimize()){
         app.state::<CheatWake>().0.store(0,Ordering::SeqCst);
         return Err(e.to_string());
     }

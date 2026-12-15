@@ -626,7 +626,7 @@ export default function Home() {
   const windowsAccess=useWindowsAccess();
   const daySchedules=useDaySchedules(windowsAccess.context);
   const startup=useStartup();
-  useEffect(()=>{cheat.syncWake(daySchedules.store,windowsAccess.context);},[cheat.hidden,cheat.active,daySchedules.store,windowsAccess.context]);
+  useEffect(()=>{cheat.syncWake(daySchedules.store,windowsAccess.context);},[cheat.wakeArmed,cheat.active,daySchedules.store,windowsAccess.context]);
   const automation=useScheduleAutomation({store:daySchedules.store,ready:daySchedules.ready,access:windowsAccess.context,manualRunning:freeIsRunning,cheatActive:cheat.active,cheatReady:cheat.ready,beep:playBeep});
   const scheduled=automation.timer;
   const idle=useIdleGuard(taskIsRunning||freeIsRunning||Boolean(scheduled&&!scheduled.phase.startsWith("休憩")),cheat.active,playBeep);
@@ -911,7 +911,7 @@ export default function Home() {
               <button type="button" onClick={() => { closeAllPanels(); void timerWindow.open(); }} disabled={timerWindow.busy} title="タイマーを別ウィンドウで開く"><Timer size={17} /> <span>タイマー</span></button>
               <button type="button" className={isSabotageMode ? "ds-nav-monitor-active" : ""} aria-pressed={isSabotageMode} onClick={isSabotageMode ? requestStopSabotageMode : startSabotageMode}><Shield size={17} /> <span>{isSabotageMode ? "監視解除" : "監視開始"}</span></button>
               <button type="button" aria-pressed={startup.enabled===true} disabled={startup.busy||startup.enabled===null} onClick={()=>void startup.toggle()} title="Windowsログイン時にDayStackを起動"><span>自動起動 {startup.enabled===null?"—":startup.enabled?"ON":"OFF"}</span></button>
-              <button type="button" className={cheat.active?"ds-cheat-active":""} disabled={!cheat.ready||cheat.busy||!daySchedules.ready||Boolean(automation.warning)||(!cheat.active&&cheat.remaining===0)} onClick={()=>void cheat.hide(daySchedules.store,windowsAccess.context,()=>{resetTaskTimer();setFreeIsRunning(false);automation.stopTimer();leaveFullscreen();closeAllPanels();})} title="月2回まで、今日の予定を休止"><span>{cheat.active?"チートデイ · 再収納":"チートデイ "+cheat.remaining+"/2"}</span></button>
+              <button type="button" className={cheat.active?"ds-cheat-active":""} disabled={!cheat.ready||cheat.busy||!daySchedules.ready||Boolean(automation.warning)||(!cheat.active&&cheat.remaining===0)} onClick={()=>void cheat.hide(daySchedules.store,windowsAccess.context,()=>{resetTaskTimer();setFreeIsRunning(false);automation.stopTimer();leaveFullscreen();closeAllPanels();})} title="月2回まで、今日の予定を休止"><span>{cheat.active?"チートデイ · 最小化":"チートデイ "+cheat.remaining+"/2"}</span></button>
               <button type="button" onClick={requestChangePassword}><KeyRound size={17} /> <span>パスワード</span></button>
             </nav>
             <div className="ds-header-actions">
